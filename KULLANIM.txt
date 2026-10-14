@@ -1,0 +1,20 @@
+ZZKY — GITHUB YAYIN PAKETİ
+
+İlk yayın ve ayrıntılı içerik ekleme adımları README.md içindedir.
+
+1. icerik klasöründe ilgili sayfayı aç.
+2. Metni düzenle veya Gorseller içine fotoğraf ve aynı adlı TXT künye ekle.
+3. Commit + Push ile GitHub'a gönder.
+4. Actions içindeki ZZKY site yayını başarılı olunca siteyi yenile.
+
+İlk kurulumda Settings > Pages > Source: GitHub Actions seçilmeli.
+Yerel değişiklik kendiliğinden internete yüklenmez.
+
+Bilgisayarda önizleme için Siteyi Izle.command (Mac) veya Siteyi Izle.bat
+(Windows) kullan. Python gerekir. İzleme açıkken kayıt sonrası site yenilenir.
+Dosyadan açılışta videolar YouTube'da; HTTP önizlemesinde ve web yayınında
+küçük oynatıcı içinde açılır.
+
+Gerçeklik Oyunu ayrı GitHub deposundan yayımlanır. Oyun yayını tamamlandıktan
+sonra ana sitedeki oyun sayfasını yeniden açınca son sürüm yüklenir.
+İlk oyun yayını için teslimdeki 02-GERCEKLIK-OYUNU/README.md dosyasını oku.

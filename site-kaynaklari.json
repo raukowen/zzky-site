@@ -1,0 +1,65 @@
+{
+  "sections": [
+    {
+      "id": "home",
+      "title": "HOME",
+      "folder": "HOME"
+    },
+    {
+      "id": "portfolio",
+      "title": "PORTFOLIO",
+      "folder": "PORTFOLIO"
+    },
+    {
+      "id": "projects",
+      "title": "PROJECTS",
+      "folder": "PROJECTS"
+    },
+    {
+      "id": "offerings",
+      "title": "OFFERINGS",
+      "folder": "OFFERINGS"
+    },
+    {
+      "id": "experiments",
+      "title": "EXPERIMENTS",
+      "folder": "EXPERIMENTS"
+    },
+    {
+      "id": "store",
+      "title": "STORE",
+      "folder": "STORE"
+    },
+    {
+      "id": "contact",
+      "title": "CONTACT",
+      "folder": "CONTACT"
+    }
+  ],
+  "decisions": {
+    "theme": "material_notebook",
+    "projects": "reality_game",
+    "portfolio_writings": [
+      "thesis",
+      "hamleci",
+      "gilama",
+      "biricik"
+    ],
+    "gilama": "personal",
+    "home_repetitions": true,
+    "event_years": {
+      "13": "2021",
+      "seten": "2021"
+    },
+    "experiments": "introductions_only",
+    "store": "names_only"
+  },
+  "excluded_files": [],
+  "folder_content": true,
+  "game": {
+    "repository": "https://github.com/raukowen/Gerceklik-oyunu",
+    "branch": "main",
+    "published_url": "https://raukowen.github.io/Gerceklik-oyunu/",
+    "published": false
+  }
+}

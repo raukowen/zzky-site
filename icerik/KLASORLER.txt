@@ -1,0 +1,107 @@
+İÇERİK KLASÖRLERİ
+
+Bu dosya klasör haritasıdır. Ayrıntılı kullanım ana klasördeki KULLANIM.txt dosyasındadır.
+
+HOME
+  Metin: Turkce.txt, English.txt
+  Görsel: 6; Kapak: var
+
+PORTFOLIO/Sculpture
+  Metin: Metin.txt
+  Görsel: 52; Kapak: var
+
+PORTFOLIO/Pattern
+  Metin: Metin.txt
+  Görsel: 82; Kapak: var
+
+PORTFOLIO/digital
+  Metin: Metin.txt
+  Görsel: 158; Kapak: var
+
+PORTFOLIO/Yazılar
+  Metin: Metin.txt
+  Görsel: 0; Kapak: var
+
+PORTFOLIO/Yazılar/Tez
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+PORTFOLIO/Yazılar/Hamleci Konağı
+  Metin: Metin.txt
+  Görsel: 1; Kapak: var
+
+PORTFOLIO/Yazılar/gılama manifesto
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+PORTFOLIO/Yazılar/biricik manifesto
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+PORTFOLIO
+  Metin: Portre.txt, Sergiler.txt, Bio.txt
+  Görsel: 1; Kapak: yok
+
+PROJECTS/gerçeklik oyunu
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+PROJECTS
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+EXPERIMENTS/King of Ateliers
+  Metin: Metin.txt
+  Görsel: 2; Kapak: var
+
+EXPERIMENTS/King of Labs
+  Metin: Metin.txt
+  Görsel: 5; Kapak: var
+
+EXPERIMENTS
+  Metin: Metin.txt
+  Görsel: 0; Kapak: var
+
+OFFERINGS/Kiwina Production
+  Metin: Etkinlikler.txt, Tanitim.txt
+  Görsel: 0; Kapak: yok
+
+OFFERINGS/cappadocia minifest
+  Metin: Metin.txt
+  Görsel: 2; Kapak: var
+
+OFFERINGS/ebm’22 x ankara
+  Metin: Metin.txt
+  Görsel: 2; Kapak: var
+
+OFFERINGS/ZEMI VALLEY
+  Metin: Metin.txt
+  Görsel: 2; Kapak: var
+
+OFFERINGS/Seten Yılbaşı
+  Metin: Metin.txt
+  Görsel: 5; Kapak: var
+
+OFFERINGS/ANCIENT VOLUME
+  Metin: Metin.txt
+  Görsel: 0; Kapak: var
+
+OFFERINGS/frog
+  Metin: Metin.txt
+  Görsel: 3; Kapak: var
+
+OFFERINGS/%13
+  Metin: Metin.txt
+  Görsel: 10; Kapak: var
+
+OFFERINGS
+  Metin: Metin.txt
+  Görsel: 0; Kapak: var
+
+STORE
+  Metin: Metin.txt
+  Görsel: 0; Kapak: yok
+
+CONTACT
+  Metin: Metin.txt
+  Görsel: 3; Kapak: yok

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>ZZKY</title>
+  <meta name="theme-color" content="#f4f0e7">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/cormorant-garamond-regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/dm-sans-regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="finish.css">
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="atelier.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">İçeriğe geç</a>
+  <aside class="sidebar">
+    <a class="signature" href="#home" aria-label="ZZKY HOME">ZZKY</a>
+    <span class="side-name">Zeki Zihni<br>Kıvanç Yılmaz</span>
+    <button class="search-open" data-search-open><span>Sayfa ara</span><span aria-hidden="true">⌕</span></button>
+    <nav id="desktop-nav" aria-label="Ana menü"></nav>
+    <a class="side-contact" href="#contact">CONTACT ↗</a>
+  </aside>
+  <header class="mobile-header">
+    <a class="signature" href="#home">ZZKY</a>
+    <div class="mobile-actions"><button data-search-open aria-label="Sayfa ara" aria-haspopup="dialog">⌕</button><button id="menu-open" aria-label="Menüyü aç" aria-haspopup="dialog">☰</button></div>
+  </header>
+  <main id="main">
+    <header class="page-heading"><div id="breadcrumbs"></div><div id="page-index" aria-hidden="true"></div><h1 id="page-title" tabindex="-1"></h1><div id="page-intro"></div></header>
+    <nav id="section-nav" aria-label="Bu bölümde"></nav>
+    <div id="page-tools"></div>
+    <div id="content"></div>
+    <nav id="continue-nav" aria-label="Gezmeye devam et"></nav>
+    <footer><a href="#home">ZZKY</a><button data-top>Başa dön ↑</button><a href="#contact">CONTACT ↗</a></footer>
+  </main>
+  <dialog id="mobile-nav" aria-label="Menü"><button class="dialog-close" data-close aria-label="Menüyü kapat">×</button><a class="signature" href="#home">ZZKY</a><nav id="mobile-links" aria-label="Ana menü"></nav></dialog>
+  <dialog id="lightbox" aria-label="Görsel"><button class="dialog-close" data-close aria-label="Görseli kapat">×</button><div class="lightbox-stage"><button id="previous" aria-label="Önceki görsel">←</button><img id="lightbox-image" alt=""><button id="next" aria-label="Sonraki görsel">→</button></div><p id="lightbox-caption"></p><span id="lightbox-counter" aria-live="polite"></span></dialog>
+  <dialog id="search-dialog" aria-labelledby="search-heading"><button class="dialog-close" data-close aria-label="Aramayı kapat">×</button><h2 id="search-heading">Nereye bakalım?</h2><label for="site-search">Sayfa, iş veya kavram ara</label><input id="site-search" type="search" placeholder="Heykel, gılama, müzik…" autocomplete="off"><p id="search-status" role="status"></p><div id="search-results"></div></dialog>
+  <noscript>Bu siteyi görüntülemek için JavaScript’i etkinleştirin.</noscript>
+</body>
+</html>

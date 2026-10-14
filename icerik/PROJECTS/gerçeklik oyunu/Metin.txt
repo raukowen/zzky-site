@@ -1,0 +1,33 @@
+gerçeklik oyunu  https://ai.studio/apps/d499da8e-3f1d-40cc-9619-4a49f18ee6db
+
+https://github.com/raukowen/Gerceklik-oyunu
+
+1.1 Başlangıç: Para, Söz ve Gerçeklik
+
+RRP (Reality Circulation Game / Gerçeklik Oyunu), paranın, emeğin, dijital verinin ve gerçekliğin aynı düzlemde yeniden düşünülmesi üzerine kurulu bir masaüstü düzenleme sistemidir. Burada oyun, yalnızca eğlenmek için kurulmuş kapalı bir kurgu alanı değildir. Oyun, gerçek yaşamın içinde zaten var olan ilişkileri görünür kılan, onları deneyimlenebilir hale getiren bir farkındalık alanıdır. RRP'de amaç, gerçeklikten kaçmak veya sanal bir dünya yaratmak değil; gerçekliğin içinde görünmez hale gelmiş bağları tekrar fark etmektir.
+
+Para, ilk bakışta basit bir alışveriş aracı olarak görünür. Fakat daha derinden bakıldığında para, bir sözün, bir emeğin ve bir karşılığın dolaşım biçimidir. "Ben bu işi yaptım, bu iş şu kadar değer eder; bu değerle de başka bir şeye ulaşabilirim" düşüncesi, paranın en temel yapısını oluşturur. Bu anlamda para, yalnızca madeni ya da kâğıt bir nesne değildir. Para bir görev üstlenir: emeği dolaşıma sokar, sözü taşır, karşılığı temsil eder. Ancak zamanla para, temsil ettiği emekten ve sözden uzaklaşarak kendi başına bir güç nesnesine dönüşmüştür. Para artık yalnızca bir karşılık değil, biriktirilen, saklanan, büyütülen ve çoğu zaman gerçek yaşamdan koparak kendi döngüsünü kuran bir nesne haline gelmiştir. Böylece para, gerçekliğe bağlanan bir köprü olmaktan çıkıp gerçekliğin üstünü örten bir yüzeye dönüşmüştür.
+
+1.2 Paranın Dolaşım Gücü ve Teknolojinin Yeni Rolü
+
+Modern dünyada para hâlâ köklü bir yere sahiptir. Fakat artık paranın tek başına döngüyü yöneten tek merkez olduğu söylenemez. Dijital teknolojiler, internet ağları, veri sistemleri, yapay zekâ, sosyal platformlar ve yeni iletişim biçimleri, paranın uzun süre elinde tuttuğu dolaşım gücüne ortak olmuştur. Para eskiden emeğin, üretimin ve ihtiyacın temsilini taşırken; bugün dijital sistemler kimliği, görünürlüğü, veriyi, davranışı, ilişkiyi ve hatta gerçeklik algısını dolaşıma sokmaktadır.
+
+İnsan yalnızca para ile değil, ürettiği veriyle, bıraktığı izlerle, kurduğu bağlantılarla ve dijital alanda nasıl göründüğüyle de sisteme dahil olmaktadır. Bu durum, teknolojiyi neredeyse yönlendirici bir role taşır. Teknoloji yalnızca bir araç değildir; neyin görünür, neyin değerli, neyin ulaşılabilir ve neyin gerçek kabul edileceğini belirleyen bir döngü yönetimine dönüşür. RRP tam da bu kırılma noktasında ortaya çıkar: Teknolojinin bu yeni gücünü yalnızca hız, kontrol ya da tüketim için değil, gerçekliği yeniden ilişkilendirmek için kullanmayı önerir.
+
+1.3 Gerçeklik Oyunu Olarak RRP ve Kooperatif Yapı
+
+RRP, paranın yerine geçen alternatif bir para birimi değildir. Daha çok, paranın tarihsel olarak üstlendiği fakat zamanla kaybettiği gerçeklik bağını yeniden kurmaya çalışan bir oyundur. Bu oyunda temel soru şudur: Bir insan, dijital veya fiziksel bir sistemin içinde gerçekten nasıl var olabilir? Bir emek, yalnızca ücret olarak değil, gerçeklikte bıraktığı iz üzerinden nasıl tanınabilir?
+
+RRP, kooperatif fikrine yakın durur; fakat klasik anlamda belirli bir sektöre ait bir kooperatif değildir. Tarım, sanat, zanaat, yazılım, eğitim, bakım emeği, tasarım, ekoloji, gıda üretimi, yerel bilgi ve gündelik yaşam pratikleri bu yapının içine dahil olabilir. Katılımcılar paranın döngüsüne göre değil, gerçeklikte ellerinde bulunan somut varlıklarla ve emekle sisteme dahil olurlar. Bir kişi toprağa dair bir bilgiyle, başka biri yaptığı nesneyle, başka biri dijital üretimiyle, başka biri sanatsal düşüncesiyle, başka biri de bakım emeğiyle bu ağa veri girebilir.
+
+1.4 Para Yerine Gerçeklik Döngüsü ve Etik Açıklık
+
+Eski düzende para emeğin karşılığı olarak dolaşıma girerken; RRP, gerçekliğin kendisini dolaşıma sokmayı önerir. Bu, parayı tamamen reddetmek anlamına gelmez. Ancak RRP'de para tek belirleyici merkez olmaktan çıkar; yerini emek, güven, açıklık, üretim, ilişki, ihtiyaç ve gerçeklik birlikteliğine bırakır. Bir kişinin yaptığı iş, yalnızca parasal karşılıkla değil, sistemde yarattığı gerçek etkiyle anlam kazanır.
+
+Sistemde açıklık temel ilkedir. Ancak bu açıklık, baskıcı bir şeffaflık veya denetim mekanizması değildir. Kişinin sisteme neyle katıldığını saklamadan, ürettiği veriyle, yaptığı işle ve bıraktığı izle sorumluluk alması anlamına gelir. Mesele kimliğini ifşa etmek değil, gerçeklikten kopuk sahte bir temsille var olamama durumudur.
+
+1.5 Heykel Düşüncesi, Sanat ve Yaşamsal Koşullar
+
+RRP'nin düşünsel yapısı heykel sanatı ile doğrudan ilişkilidir. Heykel yalnızca biçim üretmez; madde, boşluk, ağırlık, temas, mesafe, zaman ve mekânla düşünür. RRP'de de para, veri, emek ve kimlik yalnızca işlevleriyle ele alınmaz. Onların gerçeklikte nasıl durduğu, neyi örttüğü ve neyi görünür kıldığı sorulur. Temel soru biçimsel değil, varoluşsaldır: Dijital çağda bir şey kendisi olarak kalabilir mi?
+
+RRP'nin ilgilendiği gerçeklik yalnızca düşünsel alanla sınırlı değildir. Hava, su, gıda, barınma, enerji ve bakım gibi temel yaşamsal koşullar sistemin odağındadır. Gerçeklik, yalnızca zihinsel bir kurgu değil; yenilen, içilen, solunan, yetiştirilen, dokunulan ve paylaşılan somut hayatın kendisidir.

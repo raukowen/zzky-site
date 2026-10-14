@@ -1,0 +1,8 @@
+Bu klasör: PROJECTS
+
+Metinler: bu klasördeki txt dosyaları. Metin içindeki [GÖRSEL: ...] satırları görselin yerini belirler.
+Görseller: Gorseller klasörü. Aynı adlı txt veya docx dosyası görselin künyesidir. Kaynakta künye yoksa dosyası boştur.
+Kapak adlı görsel bölüm kartında kullanılır.
+Yeni yazı: bu klasöre yeni adlı txt veya docx koyun ya da yeni bir alt klasör açıp içine Metin.txt koyun.
+Metinleri paragraf aralarında boş satır bırakarak yazın. Mevcut txt yerine aynı adlı docx kullanılırsa Word önceliklidir.
+Değişikliklerden sonra Siteyi Hazirla dosyasını çalıştırın veya Siteyi Izle ile otomatik hazırlamayı açık tutun.

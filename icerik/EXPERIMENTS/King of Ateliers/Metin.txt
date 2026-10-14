@@ -1,0 +1,61 @@
+[GÖRSEL: Gorseller/001 - King of Ateliers.png]
+
+​Atölye Üretimleri
+
+Atölye, Hamleci Konağı’nın üretim ayağında; sanat, zanaat, üretim teknolojileri, akıllı sistemler ve dijital üretimlerin aynı çatı altında buluştuğu bir çalışma alanıdır. Burada işler “hizmet listesi” gibi değil; ihtiyaca göre tasarlanan ve üretilen projeler olarak ilerler.
+
+1) Sanat Üretimleri
+
+Plastik sanatların farklı disiplinlerinde üretim yapılır: heykel, resim, seramik, ahşap/taş işleri, sahne/alan tasarımları ve proje bazlı üretimler. Atölye, hem kişisel üretime hem de proje gerektiren uygulamalara (mekân, sahne, obje, enstalasyon) uygun bir çalışma düzeni kurar.
+
+2) Üretim Teknolojileri & Prototipleme
+
+Bu başlık, “üretimin mutfağıdır”: fikir → prototip → işlevsel obje/ekipman süreci.
+
+Kalıp & döküm: RTV silikon, polyester, epoksi (şeffaf döküm dahil), metal döküm (alüminyum/bakır vb.) gibi yöntemlerle kalıp alma ve çoğaltma; takı, teknik parça, ekipman parçası gibi işler.
+
+CNC / 3D baskı / 3D tarama: dijital modelleme, tarama ile mevcut objeyi yeniden üretme veya yeniden tasarlama, parça üretimi ve iyileştirme.
+
+Üretim geliştirme (makine/ekipman): torna/CNC destekli özel projeler; örneğin kendi CNC makinesini kurma, eritme kazanı/ekipman geliştirme, mini karavan modülleri ve restorasyon eklentileri gibi “atölye içinde büyüyen” işler.
+
+Özetle: Bu bölüm “hazır ürün” değil, üretilebilir olanı tasarlayıp üretme alanı.
+
+3) Akıllı Kontrol Sistemleri
+
+Akıllı sistemler, açık kaynak (opensource) yaklaşımıyla geliştirilen, modüler otomasyon çözümleridir. Amaç; tarım, üretim ve güvenlik gibi alanlarda az donanımla çok kontrol sağlayan, sahada anlaşılır ve geliştirilebilir sistemler kurmaktır. Altyapı; ESP32 tabanlı, sensör verisi toplayan ve rölelerle sahadaki ekipmanları yöneten modüler kutular + web arayüzü mantığıyla ilerler.
+
+Akıllı sistemlerin ana kullanım aileleri:
+
+Akıllı Ev Sistemleri (oda/koridor/bahçe gibi modüler paket mantığı)
+
+Akıllı Laboratuvar Sistemleri: sera, mantarhane, damıtma & fermantasyon gibi kapalı alanlarda; ısı, nem, pH, CO₂ vb. verileri ölçüp otomatik kontrol kurma
+
+Akıllı Bağ & Açık Alan Sistemleri: bitki/kompost/güvenlik gibi açık alanda izleme–kontrol ve uzaktan takip
+
+Saha güvenliği tarafında; kapalı mekân için alkol gaz sensörü, CO₂, nem, ısı, LPG vb. izleme gibi modüller de düşünülür.
+
+Teknik yaklaşımın dili basittir: Sensörler → ESP32 → Wi-Fi → Web Panel → İzleme & Kontrol.
+
+4) Dijital Üretimler
+
+Dijital işler, atölyenin diğer üretim hatlarını da besleyen ayrı bir koldur:
+
+3D modelleme / dijital prototipleme, kurgu ve görsel üretimler
+
+AR/VR uygulamalar ve dijital mekânlar
+
+projeksiyon mapping, interaktif kurulumlar ve kinetik işlerle birleşen dijital katmanlar
+
+uygulama/araç geliştirme (proje ihtiyacına göre)
+
+[GÖRSEL: Gorseller/002 - King of Ateliers.png]
+
+Nasıl Çalışır?
+
+İhtiyaç & kapsam: Ne üretilecek, nerede kullanılacak, hangi kısıtlar var?
+
+Tasarım: eskiz / teknik çizim / dijital model (gerekiyorsa 3D tarama)
+
+Prototip & üretim: atölye teknolojileriyle parça/obje/ekipman üretimi
+
+Teslim & dokümantasyon: proje dosyası, üretim notları; akıllı sistemlerde devre/sensör listesi ve sürüm mantığı
