@@ -17,7 +17,7 @@ class References(HTMLParser):
         for key, value in attrs:
             if not value:
                 continue
-            if key in ('href', 'src', 'data', 'data-full', 'data-vault-src', 'data-model-src'):
+            if key in ('href', 'src', 'data', 'data-full', 'data-vault-src', 'data-model-src', 'data-sim-src', 'data-bark-src'):
                 self.values.append(value)
             elif key == 'srcset':
                 for item in value.split(','):

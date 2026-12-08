@@ -1,0 +1,1 @@
+Çoklu Gılama WLED Senkronizasyonu — Wi-Fi üzerinden eşzamanlı nefes alan zümrüt ve kor ışık kompozisyonu.

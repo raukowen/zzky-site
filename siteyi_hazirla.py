@@ -402,7 +402,7 @@ class Builder:
     def rich(self, text, links=()):
         # Bağlantının etiketi de belgedeki metnin aynısıdır.
         pattern=r'https?://[^\s<>]+|(?:www\.)?(?:youtube\.com|youtu\.be)/[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}'
-        targets={label:target for label,target in links if urlparse(target).scheme in ('http','https','mailto')}
+        targets={label:target for label,target in links if urlparse(target).scheme in ('http','https','mailto') or target.startswith('#')}
         if targets:pattern='|'.join(re.escape(label) for label in sorted(targets,key=len,reverse=True))+'|'+pattern
         chunks=[]; end=0
         for m in re.finditer(pattern,text):
@@ -418,7 +418,8 @@ class Builder:
         if not normalized(value):return ''
         item=len(self.ledger)
         self.ledger.append({'source':block['source'],'paragraph':block['paragraph'],'original':block['text'],'displayed':value})
-        links=block.get('links',()) if block['source'].endswith('/offerings.docx') or 'icerik/' in block['source'] else ()
+        src_posix=block['source'].replace('\\','/')
+        links=block.get('links',()) if src_posix.endswith('/offerings.docx') or 'icerik/' in src_posix else ()
         return f'<{tag} data-text="{item}">'+self.rich(value,links)+f'</{tag}>'
 
     def offerings_chronology(self, blocks):
@@ -933,7 +934,22 @@ class Builder:
             sfolder = 'STORE/' + stitle
             sdir = ROOT / 'icerik' / sfolder
             model_attrs = ''
+            sim_files = []
             if sdir.exists():
+                mdir = sdir / 'Model'
+                if mdir.exists():
+                    sim_files = sorted([p for p in mdir.glob('*.sim.bin') if p.is_file()], key=natural)
+                    bark_files = sorted([p for p in mdir.glob('*_bark.*') if p.is_file() and p.suffix.lower() in IMAGES], key=natural)
+                    if sim_files:
+                        sf = sim_files[0]
+                        self.folders.consumed.add(sf.resolve())
+                        sa = self.asset(sf.read_bytes(), sf.name)
+                        model_attrs += f' data-sim-src="{esc(sa["src"])}"'
+                    if bark_files:
+                        bf = bark_files[0]
+                        self.folders.consumed.add(bf.resolve())
+                        ba = self.asset(bf.read_bytes(), bf.name, False)
+                        model_attrs += f' data-bark-src="{esc(ba["src"])}"'
                 model_files = sorted(
                     [p for p in sdir.rglob('*') if p.is_file() and p.suffix.lower() in ('.glb', '.ply')],
                     key=natural
@@ -942,11 +958,13 @@ class Builder:
                     mf = model_files[0]
                     self.folders.consumed.add(mf.resolve())
                     ma = self.asset(mf.read_bytes(), mf.name)
-                    model_attrs = f' data-model-src="{esc(ma["src"])}" data-model-ext="{esc(mf.suffix.lower().lstrip("."))}"'
+                    model_attrs += f' data-model-src="{esc(ma["src"])}" data-model-ext="{esc(mf.suffix.lower().lstrip("."))}"'
                 sblocks = blocks(sfolder) if (sdir / 'Metin.txt').exists() else []
+                hero_cls = 'showroom-hero showroom-hero-sim' if sim_files else 'showroom-hero'
+                detail_attrs = model_attrs + (' data-sim-detail="true"' if sim_files else ' aria-hidden="true"')
                 stage = (
-                    '<div class="showroom-hero">'
-                    f'<div class="spatial-slot spatial-store spatial-store-detail" data-spatial="store" data-store-index="{idx}"{model_attrs} aria-hidden="true"></div>'
+                    f'<div class="{hero_cls}">'
+                    f'<div class="spatial-slot spatial-store spatial-store-detail" data-spatial="store" data-store-index="{idx}"{detail_attrs}></div>'
                     '</div>'
                 )
                 self.add(sid, stitle, stage + prose(sblocks), 'store', sfolder)
@@ -1038,7 +1056,7 @@ class Builder:
             for child in sorted([p for p in folder.iterdir() if p.is_dir()],key=natural):
                 if child.resolve() in known_folders or child.name in ('Gorseller','Belgeler','Sifreli Belgeler','Model'):continue
                 if child.name.startswith('.') or (child/'ARSIV.txt').exists():continue
-                if not any(p.suffix.lower() in IMAGES|{'.txt','.docx','.pdf','.odt','.glb','.ply'} and p.name!='OKU.txt' for p in child.rglob('*')):continue
+                if not any(p.suffix.lower() in IMAGES|{'.txt','.docx','.pdf','.odt','.glb','.ply','.bin'} and p.name!='OKU.txt' for p in child.rglob('*')):continue
                 id=page['id']+'/'+slug(child.name)
                 blocks=[]
                 child_rel=str(child.relative_to(ROOT/'icerik'))

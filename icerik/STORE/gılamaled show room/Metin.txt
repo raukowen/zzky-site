@@ -1,0 +1,41 @@
+Gılama LED; Kapadokya bağlarında on yıllar boyunca insan eliyle seçilerek, budanarak ve bakımı yapılarak karakteristik kıvrımlarına kavuşmuş doğal asma köklerinin (Gılama), fotogrametri ve parametrik üretim aracılığıyla ışık heykellerine dönüştürüldüğü 1/1 numaralı seridir.
+
+Üstteki etkileşimli simülasyon sahnesi, serideki Root_10 edisyonunun gerçek 3D fotogrametri taraması ve yalnız o dalın kesitlerine göre hesaplanmış üç parçalı modüler difüzör kabuğu üzerinden üretim sürecini birebir ölçekte gösterir. Projenin kavramsal arka planını ve malzeme diyalektiğini okumak için: Gılama Manifestosu ↗
+
+[GÖRSEL: Gorseller/001 - Root 01 Kor ve Alacakaranlik Akisi.jpg]
+
+I. Müdahalesizlik ve İnsan-Nesne Diyalektiği
+
+Gılama ile ilk nesnel karşılaşma, Kapadokya’da iki asırlık taş belleğiyle ayakta duran Hamleci Konağı ↗ bünyesinde şekillendi. İnsan etkisi olmadan yetiştiğinde çalılıktan ibaret kalan asma; bağda her mevsim budandığı ve insan eliyle yönlendirildiği için bu tinsel, heykelsi formuna ulaşır.
+
+Gılama LED serisi, bu doğal ve tarihsel forma dışarıdan baskıcı bir yüzey müdahalesi yapmadan teknolojiyi ve sentetik ışığı ona nasıl dahil edebileceğimiz sorusundan doğdu: dışarıdan bakıldığında hiç dokunulmamışçasına kendi formunda duran, fakat özünde baştan sona hesaplanmış ve işlenmiş bir birliktelik.
+
+[GÖRSEL: Gorseller/002 - Root 10 ve Root 11 Ham Gilama Seckisi.jpg]
+
+II. Dijital İkiz ve Parametrik Kabuk Mühendisliği
+
+Her bir Gılama gövdesi bağdan seçildikten sonra yüzeyindeki gevşek döküklükten arındırılarak doğal çatlak ve oluk strüktürüne ulaşılır. Hiçbir kök bir diğerinin tekrarı olmadığı için seri kalıp kullanılmaz; her dal çok açılı fotogrametri ile milimetrik 3D dijital ikizine dönüştürülür.
+
+Geliştirilen parametrik kesit yazılımı, taranan dalın doğal oluğu boyunca onlarca kesit istasyonu çıkarır ve ahşap yüzeyin girinti-çıkıntılarına sıfır taşmayla kenetlenen, su sızdırmaz üç parçalı geçmeli PLA difüzör kabuğunu üretir. LED pikselleri ile optik difüzör yüzeyi arasında bırakılan özel kırılma boşluğu sayesinde tekil ışık noktaları kaybolur; ışık, kökün kendi damarından süzülen homojen bir akışa dönüşür.
+
+[GÖRSEL: Gorseller/003 - Parametrik Difuzor ve Kesit Analizi.png]
+
+III. Görünmez Teknoloji ve Yaşayan Işık
+
+Seride elektronik bileşenler nesnenin dış silüetini bozmaz. Kalın dip gövdede açılan iç hazneye ve dışarı taşmayan dört köşe gömme vidalı kapak altına ESP32 tabanlı kontrol çekirdeği gizlenir.
+
+WLED mimarisi üzerinden Wi-Fi ile tekil veya çoklu senkronizasyon halinde çalışan heykeller; bulundukları mekândaki diğer Gılama LED’lerle kablosuz olarak aynı ışık nefesini paylaşabilir. Opsiyonel dijital I2S akustik mikrofon entegrasyonu ile ortamdaki sese ve müziğe gerçek zamanlı tepki verirken, ahşap ve difüzör arkasına tamamen görünmez biçimde gizlenen mikrodalga radar varlık sensörü sayesinde mekâna bir izleyici girdiğinde kendiliğinden uyanır.
+
+[GÖRSEL: Gorseller/004 - Dogal Kabuk ve Difuzor Makro Detay.jpg]
+
+IV. Teknik Künye ve Özel Mekân Kurgusu
+
+Malzeme: Yıllanmış doğal Kapadokya asma kökü (Gılama) ve her dala özel 3D parametrik optik PLA difüzör kabuk.
+
+Aydınlatma ve Kontrol: Yüksek yoğunluklu adreslenebilir akıllı LED hattı, gömme ESP32 çekirdek, WLED mobil/web arayüzü ve çoklu eser senkronizasyonu.
+
+Duyusal Opsiyonlar: Görünmez iç radar varlık sensörü (temassız uyanma) ve dijital I2S ses-reaktif ışık tepkisi.
+
+Edisyon Yapısı: Her Gılama LED, doğadaki tekil kök geometrisinden üretildiği için tekrarı olmayan 1/1 numaralı ve kayıtlı bir heykel edisyonudur. Mevcut edisyonların durumu, galeri/koleksiyon seçkisi veya mimari mekâna özel çoklu Gılama yerleştirmeleri için İletişim sayfası ↗ üzerinden doğrudan ulaşabilirsiniz.
+
+V. Numaralı Edisyonlar ve Sergi Arşivi

@@ -1386,6 +1386,130 @@ body[data-page=yazilar] .card > span { color: var(--ink); }
 .showroom-hero { margin-bottom: 36px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: color-mix(in srgb,var(--surface) 70%,var(--paper)); }
 .spatial-store { aspect-ratio: 16/10; position: relative; border-bottom: 1px solid var(--line); display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, color-mix(in srgb,var(--surface) 40%,var(--paper)), color-mix(in srgb,var(--ink) 7%,var(--surface))); }
 .spatial-store-detail { aspect-ratio: 21/9; max-height: 420px; border-bottom: 0; }
+.spatial-store.is-gilama-sim {
+  --sim-night: 1;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    color-mix(in srgb, #161310 calc(var(--sim-night, 0) * 100%), #352d26),
+    color-mix(in srgb, #090807 calc(var(--sim-night, 0) * 100%), #1a1613) 78%
+  );
+}
+.showroom-hero-sim { box-shadow: var(--shadow-sm); margin-bottom: 42px; }
+.showroom-hero-sim .spatial-store-detail { width: 100%; aspect-ratio: 16/9; min-height: 360px; max-height: 520px; }
+.sim-stage-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  z-index: 2;
+}
+.sim-stage-badge {
+  display: grid;
+  gap: 3px;
+  max-width: min(460px, 75%);
+  padding: 10px 14px;
+  border-radius: 5px;
+  background: rgba(16, 14, 12, 0.62);
+  border: 1px solid rgba(244, 240, 231, 0.14);
+  backdrop-filter: blur(8px);
+  color: #f4f0e7;
+}
+.sim-stage-num {
+  font: 500 10px/1.2 var(--mono);
+  letter-spacing: .14em;
+  color: #e8a468;
+}
+.sim-stage-title {
+  font: 500 13px/1.3 var(--sans);
+  letter-spacing: .04em;
+  color: #f7f3eb;
+}
+.sim-stage-desc {
+  font: 400 11.5px/1.4 var(--sans);
+  color: rgba(244, 240, 231, 0.74);
+}
+.sim-drag-hint {
+  padding: 6px 11px;
+  border-radius: 99px;
+  background: rgba(16, 14, 12, 0.52);
+  border: 1px solid rgba(244, 240, 231, 0.14);
+  font: 400 10.5px/1 var(--mono);
+  letter-spacing: .06em;
+  color: rgba(244, 240, 231, 0.78);
+  white-space: nowrap;
+}
+.sim-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 78%, var(--paper));
+}
+.sim-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sim-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 11.5px/1 var(--sans);
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.sim-toolbar button span {
+  font: 500 10px/1 var(--mono);
+  color: var(--accent);
+  opacity: .85;
+}
+.sim-toolbar button:hover {
+  border-color: var(--accent);
+}
+.sim-toolbar button.is-current {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+}
+.sim-toolbar button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.sim-toolbar button[aria-pressed="true"] span {
+  color: #f0b884;
+}
+.sim-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+.sim-presets .swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.swatch-amber { background: radial-gradient(circle, #ffd17a, #e8631c); }
+.swatch-cappadocia { background: linear-gradient(135deg, #ff4b2b, #ffb347 52%, #2dd48f); }
+.swatch-moon { background: linear-gradient(135deg, #eef4ff, #8da8ff); }
 .empty-stage { max-width: 680px; margin: 12px 0 48px; padding: 28px 30px; border: 1px dashed var(--line); border-radius: var(--radius); background: color-mix(in srgb,var(--surface) 45%,var(--paper)); }
 .empty-stage-tag { display: inline-block; font: 500 10.5px/1 var(--sans); letter-spacing: .13em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
 .empty-stage p { margin: 0; font: 14.5px/1.75 var(--sans); color: var(--muted); }
@@ -1485,6 +1609,11 @@ body[data-page=yazilar] .card > span { color: var(--ink); }
   .home-work { margin-inline: 0; }
   .orbit-seal { left: auto; right: 14px; width: 68px; height: 68px; }
   .cards, .gallery, body[data-page=projects] .cards { grid-template-columns: 1fr; }
+  .showroom-hero-sim .spatial-store-detail { aspect-ratio: 4/3; min-height: 300px; }
+  .sim-stage-overlay { padding: 12px 14px; }
+  .sim-stage-badge { max-width: 100%; padding: 8px 11px; }
+  .sim-stage-desc, .sim-drag-hint { display: none; }
+  .sim-presets { padding-left: 0; border-left: 0; }
   .writing-row { grid-template-columns: 34px minmax(0,1fr) 22px; padding: 18px 8px; }
   .writing-meta { grid-column: 2 / 3; text-align: left; }
   #vault-auth-form { flex-direction: column; }
