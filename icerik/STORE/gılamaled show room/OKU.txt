@@ -1,0 +1,5 @@
+Bu klasör: gılamaled show room
+
+Metin.txt içine ürün/showroom açıklamasını yazabilirsiniz.
+Gorseller klasörüne ürün fotoğraflarını koyabilirsiniz.
+Model klasörüne Rodin / 3D (.glb veya .ply) dosyası koyarsanız showroom kartında 3D mini önizleme olarak yüklenir.

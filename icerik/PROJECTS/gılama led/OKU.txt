@@ -1,0 +1,6 @@
+Bu klasör: gılama led
+Gılama LED projesi metin, görsel ve belgeleri için klasör.
+
+Metin eklemek için Metin.txt dosyasına paragrafları boş satır bırakarak yazın.
+Görsel eklemek için Gorseller klasörüne fotoğraf bırakın (isteğe bağlı aynı adlı .txt künye).
+Özel kapak için bu klasöre Kapak.jpg veya Kapak.png koyabilirsiniz; yoksa Gorseller içindeki son görsel otomatik kapak olur.

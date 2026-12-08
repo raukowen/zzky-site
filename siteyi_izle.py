@@ -28,7 +28,7 @@ def prepare():
     if result.returncode:
         print('Son çalışan site korunuyor. Yukarıdaki sorunu düzeltip dosyayı kaydedin.', flush=True)
         return False
-    version = hashlib.sha256(b''.join((ROOT/'site'/p).read_bytes() for p in ('index.html','data.js','app.js','style.css','finish.css','atelier.js','favicon.svg'))).hexdigest()
+    version = hashlib.sha256(b''.join((ROOT/'site'/p).read_bytes() for p in ('index.html','data.js','app.js','style.css','finish.css','atelier.js','spatial.js','favicon.svg') if (ROOT/'site'/p).exists())).hexdigest()
     (ROOT/'site/guncelleme.json').write_text(json.dumps({'version': version}), encoding='utf-8')
     return True
 

@@ -14,8 +14,16 @@ class References(HTMLParser):
         self.values = []
 
     def handle_starttag(self, tag, attrs):
-        self.values.extend(value for key, value in attrs
-                           if key in ('href', 'src', 'data', 'data-full') and value)
+        for key, value in attrs:
+            if not value:
+                continue
+            if key in ('href', 'src', 'data', 'data-full', 'data-vault-src', 'data-model-src'):
+                self.values.append(value)
+            elif key == 'srcset':
+                for item in value.split(','):
+                    parts = item.strip().split()
+                    if parts:
+                        self.values.append(parts[0])
 
 
 def verify(folder):

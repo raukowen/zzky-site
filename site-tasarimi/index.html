@@ -15,6 +15,7 @@
   <script src="data.js" defer></script>
   <script src="app.js" defer></script>
   <script src="atelier.js" defer></script>
+  <script type="module" src="spatial.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -40,6 +41,31 @@
   <dialog id="mobile-nav" aria-label="Menü"><button class="dialog-close" data-close aria-label="Menüyü kapat">×</button><a class="signature" href="#home">ZZKY</a><nav id="mobile-links" aria-label="Ana menü"></nav></dialog>
   <dialog id="lightbox" aria-label="Görsel"><button class="dialog-close" data-close aria-label="Görseli kapat">×</button><div class="lightbox-stage"><button id="previous" aria-label="Önceki görsel">←</button><img id="lightbox-image" alt=""><button id="next" aria-label="Sonraki görsel">→</button></div><p id="lightbox-caption"></p><span id="lightbox-counter" aria-live="polite"></span></dialog>
   <dialog id="search-dialog" aria-labelledby="search-heading"><button class="dialog-close" data-close aria-label="Aramayı kapat">×</button><h2 id="search-heading">Nereye bakalım?</h2><label for="site-search">Sayfa, iş veya kavram ara</label><input id="site-search" type="search" placeholder="Heykel, gılama, müzik…" autocomplete="off"><p id="search-status" role="status"></p><div id="search-results"></div></dialog>
+  <dialog id="vault-auth-dialog" aria-labelledby="vault-auth-heading">
+    <button class="dialog-close" data-close aria-label="Pencereyi kapat">×</button>
+    <span class="vault-dialog-kicker">EXPERIMENTS · ŞİFRELİ ARŞİV</span>
+    <h2 id="vault-auth-heading">Belge Kilidini Aç</h2>
+    <p class="vault-auth-desc" id="vault-auth-desc">Laboratuvar araştırma ve üretim dokümanlarını görüntülemek için erişim şifresini girin.</p>
+    <form id="vault-auth-form" novalidate>
+      <input id="vault-password" type="password" inputmode="numeric" placeholder="Şifre" autocomplete="off" aria-label="Şifre">
+      <button type="submit" class="vault-submit">Kilidi Aç →</button>
+    </form>
+    <p id="vault-auth-error" role="alert" hidden>Şifre hatalı. Lütfen tekrar deneyin.</p>
+  </dialog>
+  <dialog id="vault-reader-dialog" aria-labelledby="vault-reader-title">
+    <div class="vault-reader-bar">
+      <div class="vault-reader-head">
+        <span id="vault-reader-badge" class="vault-badge">BELGE</span>
+        <h2 id="vault-reader-title"></h2>
+      </div>
+      <div class="vault-reader-actions">
+        <a id="vault-open-tab" class="vault-action-btn" target="_blank" rel="noopener" hidden>Yeni Sekmede Aç ↗</a>
+        <a id="vault-download" class="vault-action-btn vault-action-primary" download>Dosyayı İndir ↓</a>
+        <button class="dialog-close vault-reader-close" data-close aria-label="Belgeyi kapat">×</button>
+      </div>
+    </div>
+    <div id="vault-reader-body"></div>
+  </dialog>
   <noscript>Bu siteyi görüntülemek için JavaScript’i etkinleştirin.</noscript>
 </body>
 </html>

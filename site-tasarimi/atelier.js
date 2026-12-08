@@ -59,18 +59,30 @@
       // A file:// page cannot provide the HTTP Referer required by YouTube.
       // Use its original watch link instead of presenting a broken embed.
       const canEmbed = ['http:', 'https:'].includes(location.protocol);
-      const watch = player.nextElementSibling;
+      const watchUrl = player.dataset.watchUrl || '';
+      const vid = player.dataset.videoId || '';
+      if (!canEmbed && !watchUrl) return;
       const play = document.createElement(canEmbed ? 'button' : 'a');
       if (canEmbed) play.type = 'button';
       else {
-        play.href = watch.href;
+        play.href = watchUrl;
         play.target = '_blank';
         play.rel = 'noopener';
       }
       play.className = 'video-poster';
-      const label = canEmbed ? 'Videoyu oynat' : 'YouTube’da aç';
+      const label = canEmbed ? 'Videoyu oynat' : "YouTube'da izle ↗";
       play.setAttribute('aria-label',label);
-      play.innerHTML = `${svg(marks.signal)}<span class="play-disc" aria-hidden="true">▶</span><span class="play-label">${label} <small>YouTube ↗</small></span>`;
+      play.innerHTML = `<span class="play-disc" aria-hidden="true">▶</span><span class="play-label">${label}</span>`;
+      if (vid) {
+        const thumb = document.createElement('img');
+        thumb.className = 'video-thumb';
+        thumb.alt = '';
+        thumb.loading = 'lazy';
+        thumb.decoding = 'async';
+        thumb.onerror = () => { thumb.hidden = true; };
+        thumb.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(vid) + '/hqdefault.jpg';
+        play.prepend(thumb);
+      }
       if (canEmbed) play.addEventListener('click', () => {
         const source = new URL(frame.dataset.videoSrc, location.href);
         source.searchParams.set('autoplay','1');
@@ -87,7 +99,7 @@
     requestProgress();
   }
   document.addEventListener('zzky:render', decorate);
-  decorate();
+  if (document.body.dataset.page) decorate();
 
   // Tiny, local pointer responses; no animation loop or off-screen rendering.
   let active = null;

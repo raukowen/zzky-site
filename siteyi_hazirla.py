@@ -7,8 +7,10 @@ from urllib.parse import urlparse, parse_qs
 import argparse
 import html
 import json
+import mimetypes
 import re
 import shutil
+import struct
 import sys
 import subprocess
 import unicodedata
@@ -40,6 +42,243 @@ def slug(value):
 def esc(value):
     return html.escape(str(value), quote=True)
 
+
+def derive_vault_key(password, salt):
+    h = sha256(salt + b':' + password.encode('utf-8')).digest()
+    for _ in range(4095):
+        h = sha256(h + salt).digest()
+    verify = sha256(b'verify:' + h + salt).hexdigest()[:24]
+    return h, verify
+
+
+def chacha20_xor(data, key, nonce, counter=1):
+    constants = (0x61707865, 0x3320646e, 0x79622d32, 0x6b206574)
+    key_words = struct.unpack('<8I', key)
+    nonce_words = struct.unpack('<3I', nonce)
+    out = bytearray(len(data))
+    mv = memoryview(data)
+    offset = 0
+    total = len(data)
+    blk_counter = counter
+    while offset < total:
+        st = [
+            constants[0], constants[1], constants[2], constants[3],
+            key_words[0], key_words[1], key_words[2], key_words[3],
+            key_words[4], key_words[5], key_words[6], key_words[7],
+            blk_counter & 0xffffffff, nonce_words[0], nonce_words[1], nonce_words[2],
+        ]
+        w = st[:]
+        for _ in range(10):
+            for a, b, c, d in ((0,4,8,12),(1,5,9,13),(2,6,10,14),(3,7,11,15),(0,5,10,15),(1,6,11,12),(2,7,8,13),(3,4,9,14)):
+                w[a] = (w[a] + w[b]) & 0xffffffff; x = w[d] ^ w[a]; w[d] = ((x << 16) | (x >> 16)) & 0xffffffff
+                w[c] = (w[c] + w[d]) & 0xffffffff; x = w[b] ^ w[c]; w[b] = ((x << 12) | (x >> 20)) & 0xffffffff
+                w[a] = (w[a] + w[b]) & 0xffffffff; x = w[d] ^ w[a]; w[d] = ((x << 8)  | (x >> 24)) & 0xffffffff
+                w[c] = (w[c] + w[d]) & 0xffffffff; x = w[b] ^ w[c]; w[b] = ((x << 7)  | (x >> 25)) & 0xffffffff
+        stream = struct.pack('<16I', *((w[i] + st[i]) & 0xffffffff for i in range(16)))
+        chunk = bytes(mv[offset:offset + 64])
+        clen = len(chunk)
+        out[offset:offset + clen] = (int.from_bytes(chunk, 'little') ^ int.from_bytes(stream[:clen], 'little')).to_bytes(clen, 'little')
+        offset += clen
+        blk_counter += 1
+    return bytes(out)
+
+
+def extract_odt_html(path):
+    ns_office = '{urn:oasis:names:tc:opendocument:xmlns:office:1.0}'
+    ns_text = '{urn:oasis:names:tc:opendocument:xmlns:text:1.0}'
+    ns_table = '{urn:oasis:names:tc:opendocument:xmlns:table:1.0}'
+    ns_style = '{urn:oasis:names:tc:opendocument:xmlns:style:1.0}'
+    ns_fo = '{urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0}'
+    ns_xlink = '{http://www.w3.org/1999/xlink}'
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read('content.xml'))
+    bold_styles, italic_styles = set(), set()
+    for st in root.findall(f'.//{ns_style}style'):
+        sname = st.get(f'{ns_style}name', '')
+        tp = st.find(f'{ns_style}text-properties')
+        if tp is not None:
+            if tp.get(f'{ns_fo}font-weight') == 'bold':
+                bold_styles.add(sname)
+            if tp.get(f'{ns_fo}font-style') == 'italic':
+                italic_styles.add(sname)
+
+    def inline(node):
+        parts = []
+        if node.text:
+            parts.append(esc(node.text))
+        for ch in node:
+            tag = ch.tag
+            if tag == f'{ns_text}line-break':
+                parts.append('<br>')
+            elif tag == f'{ns_text}tab':
+                parts.append('&emsp;')
+            elif tag == f'{ns_text}s':
+                cnt = int(ch.get(f'{ns_text}c', '1') or '1')
+                parts.append(' ' * cnt)
+            elif tag == f'{ns_text}a':
+                href = ch.get(f'{ns_xlink}href', '')
+                inner = inline(ch)
+                if urlparse(href).scheme in ('http', 'https', 'mailto'):
+                    parts.append(f'<a href="{esc(href)}" target="_blank" rel="noopener">{inner}</a>')
+                else:
+                    parts.append(inner)
+            elif tag == f'{ns_text}span':
+                sname = ch.get(f'{ns_text}style-name', '')
+                inner = inline(ch)
+                if sname in bold_styles:
+                    inner = f'<strong>{inner}</strong>'
+                if sname in italic_styles:
+                    inner = f'<em>{inner}</em>'
+                parts.append(inner)
+            else:
+                parts.append(inline(ch))
+            if ch.tail:
+                parts.append(esc(ch.tail))
+        return ''.join(parts)
+
+    def render_block(node):
+        tag = node.tag
+        if tag == f'{ns_text}h':
+            lvl = min(4, max(2, int(node.get(f'{ns_text}outline-level', '2') or '2') + 1))
+            txt = inline(node).strip()
+            return f'<h{lvl}>{txt}</h{lvl}>' if normalized(re.sub(r'<[^>]+>', '', txt)) else ''
+        if tag == f'{ns_text}p':
+            sname = node.get(f'{ns_text}style-name', '')
+            txt = inline(node).strip()
+            plain_txt = normalized(re.sub(r'<[^>]+>', '', html.unescape(txt)))
+            if not plain_txt:
+                return ''
+            if sname in bold_styles:
+                txt = f'<strong>{txt}</strong>'
+            is_head = len(plain_txt) < 95 and (
+                plain_txt.endswith(';') and len(plain_txt) < 55
+                or (plain_txt.isupper() and len(plain_txt) > 3)
+                or re.match(r'^(?:\d+[.)]|[-•]?\s*[A-ZÇĞİÖŞÜ][\wÇĞİÖŞÜçğıöşü\s/()-]{2,45}:)$', plain_txt)
+            )
+            if is_head:
+                clean_h = re.sub(r'</?strong>', '', txt)
+                return f'<h3>{clean_h}</h3>'
+            return f'<p>{txt}</p>'
+        if tag == f'{ns_text}list':
+            items = []
+            for li in node.findall(f'{ns_text}list-item'):
+                inner = ''.join(render_block(c) for c in li)
+                inner = re.sub(r'^<p>(.*)</p>$', r'\1', inner, flags=re.S)
+                if normalized(re.sub(r'<[^>]+>', '', inner)):
+                    items.append(f'<li>{inner}</li>')
+            return f'<ul>{"".join(items)}</ul>' if items else ''
+        if tag == f'{ns_table}table':
+            rows = []
+            for tr in node.findall(f'.//{ns_table}table-row'):
+                cells = []
+                for tc in tr.findall(f'{ns_table}table-cell'):
+                    cell_html = ''.join(render_block(c) for c in tc)
+                    cells.append(f'<td>{cell_html}</td>')
+                if cells:
+                    rows.append(f'<tr>{"".join(cells)}</tr>')
+            return f'<div class="vault-table-wrap"><table>{"".join(rows)}</table></div>' if rows else ''
+        return ''.join(render_block(c) for c in node)
+
+    office_text = root.find(f'.//{ns_office}text')
+    if office_text is None:
+        return ''
+    return '<div class="vault-prose">' + ''.join(render_block(ch) for ch in office_text) + '</div>'
+
+
+def extract_docx_html(path):
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read('word/document.xml'))
+    body = root.find('w:body', NS)
+    if body is None:
+        return ''
+    out = []
+    list_buf = []
+
+    def flush_list():
+        if list_buf:
+            out.append('<ul>' + ''.join(f'<li>{item}</li>' for item in list_buf) + '</ul>')
+            list_buf.clear()
+
+    def render_para(p):
+        p_style = p.find('w:pPr/w:pStyle', NS)
+        style_val = p_style.get('{' + NS['w'] + '}val', '') if p_style is not None else ''
+        is_list = p.find('w:pPr/w:numPr', NS) is not None
+        chunks = []
+        raw_chars = []
+        all_bold = True
+        has_alpha = False
+        for r in p.findall('.//w:r', NS):
+            t_parts = []
+            for t in r.iter():
+                tname = t.tag.split('}')[-1]
+                if tname == 't':
+                    t_parts.append(t.text or '')
+                elif tname in ('br', 'cr'):
+                    t_parts.append('\n')
+                elif tname == 'tab':
+                    t_parts.append('\t')
+            txt = ''.join(t_parts)
+            if not txt:
+                continue
+            raw_chars.append(txt)
+            bold = r.find('w:rPr/w:b', NS) is not None
+            italic = r.find('w:rPr/w:i', NS) is not None
+            if normalized(txt):
+                has_alpha = True
+                if not bold:
+                    all_bold = False
+            frag = esc(txt).replace('\n', '<br>').replace('\t', '&emsp;')
+            if bold:
+                frag = f'<strong>{frag}</strong>'
+            if italic:
+                frag = f'<em>{frag}</em>'
+            chunks.append(frag)
+        plain_txt = normalized(''.join(raw_chars))
+        if not plain_txt:
+            return None, False
+        joined = ''.join(chunks)
+        if is_list:
+            return joined, True
+        is_heading = (
+            style_val.lower().startswith('heading')
+            or (len(plain_txt) < 95 and ((has_alpha and all_bold) or (plain_txt.isupper() and len(plain_txt) > 3)))
+            or (len(plain_txt) < 60 and plain_txt.endswith(';'))
+        )
+        if is_heading:
+            clean_h = re.sub(r'</?strong>', '', joined)
+            return f'<h3>{clean_h}</h3>', False
+        return f'<p>{joined}</p>', False
+
+    for child in body:
+        ctag = child.tag.split('}')[-1]
+        if ctag == 'p':
+            rendered, is_li = render_para(child)
+            if not rendered:
+                continue
+            if is_li:
+                list_buf.append(rendered)
+            else:
+                flush_list()
+                out.append(rendered)
+        elif ctag == 'tbl':
+            flush_list()
+            rows = []
+            for tr in child.findall('w:tr', NS):
+                cells = []
+                for tc in tr.findall('w:tc', NS):
+                    cell_parts = []
+                    for p in tc.findall('w:p', NS):
+                        rendered, _ = render_para(p)
+                        if rendered:
+                            cell_parts.append(rendered)
+                    cells.append('<td>' + ''.join(cell_parts) + '</td>')
+                if cells:
+                    rows.append('<tr>' + ''.join(cells) + '</tr>')
+            if rows:
+                out.append('<div class="vault-table-wrap"><table>' + ''.join(rows) + '</table></div>')
+    flush_list()
+    return '<div class="vault-prose">' + ''.join(out) + '</div>'
+
 class Builder:
     def __init__(self, config, output, initialize=False):
         self.config, self.output = config, output
@@ -59,17 +298,41 @@ class Builder:
         self.used_images.add(digest) if image else None
         suffix = Path(name).suffix.lower()
         if image and Image is not None and suffix not in ('.svg','.gif'):
-            full = self.assets/(digest[:24]+'.webp')
-            thumb = self.assets/(digest[:24]+'-kucuk.webp')
-            if not full.exists() or not thumb.exists():
-                with Image.open(BytesIO(content)) as opened:
-                    im = ImageOps.exif_transpose(opened).convert('RGB')
-                    im.thumbnail((2000,2000))
-                    im.save(full, 'WEBP',quality=88)
-                    im.thumbnail((720,720))
-                    im.save(thumb,'WEBP',quality=84)
-            self.active_assets.update([full.name,thumb.name])
-            return {'src':'assets/'+thumb.name,'full':'assets/'+full.name,'hash':digest}
+            with Image.open(BytesIO(content)) as opened:
+                im = ImageOps.exif_transpose(opened)
+                has_alpha = im.mode in ('RGBA', 'LA') or (im.mode == 'P' and 'transparency' in im.info)
+                im = im.convert('RGBA' if has_alpha else 'RGB')
+                orig_w, orig_h = im.size
+                max_dim = max(orig_w, orig_h)
+                full = self.assets/(digest[:24]+'.webp')
+                if max_dim <= 1280:
+                    if not full.exists():
+                        if max_dim <= 420:
+                            im.save(full, 'WEBP', lossless=True, quality=100)
+                        else:
+                            im.save(full, 'WEBP', quality=95, method=4)
+                    self.active_assets.add(full.name)
+                    return {'src':'assets/'+full.name,'full':'assets/'+full.name,'w':orig_w,'h':orig_h,'hash':digest}
+                thumb = self.assets/(digest[:24]+'-kucuk.webp')
+                full_im = im.copy()
+                full_im.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
+                fw, fh = full_im.size
+                if not full.exists():
+                    full_im.save(full, 'WEBP', quality=92, method=4)
+                thumb_im = im.copy()
+                thumb_im.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+                tw, th = thumb_im.size
+                if not thumb.exists():
+                    thumb_im.save(thumb, 'WEBP', quality=90, method=4)
+                self.active_assets.update([full.name, thumb.name])
+                return {
+                    'src': 'assets/'+thumb.name,
+                    'full': 'assets/'+full.name,
+                    'srcset': f'assets/{thumb.name} {tw}w, assets/{full.name} {fw}w',
+                    'w': orig_w,
+                    'h': orig_h,
+                    'hash': digest
+                }
         target = self.assets/(digest[:24]+suffix)
         if not target.exists(): target.write_bytes(content)
         self.active_assets.add(target.name)
@@ -182,22 +445,29 @@ class Builder:
     def image(self, im, caption='', route=None):
         caption=im.get('caption',caption)
         alt=caption or im.get('name','')
-        image='<img src="'+esc(im['src'])+'" alt="'+esc(alt)+'" loading="lazy" decoding="async">'
+        w, h = im.get('w'), im.get('h')
+        dims = (f' width="{w}" height="{h}"' if w and h else '')
+        srcset = (f' srcset="{esc(im["srcset"])}" sizes="(max-width: 760px) 92vw, (max-width: 1200px) 46vw, 760px"' if im.get('srcset') else '')
+        small = bool(w and h and max(w, h) < 540)
+        small_attr = f' data-small="true" style="--nat-w:{w}px;--nat-h:{h}px"' if small else (f' style="--nat-w:{w}px;--nat-h:{h}px"' if w and h else '')
+        image='<img src="'+esc(im['src'])+'"'+srcset+dims+' alt="'+esc(alt)+'" loading="lazy" decoding="async">'
         if route:image='<a href="#'+esc(route)+'">'+image+'</a>'
-        else:image='<button class="art" data-full="'+esc(im['full'])+'" data-caption="'+esc(caption)+'" aria-label="Görseli büyüt">'+image+'</button>'
-        return '<figure>'+image+('<figcaption>'+esc(caption)+'</figcaption>' if caption else '')+'</figure>'
+        else:image='<button class="art" data-full="'+esc(im['full'])+'" data-caption="'+esc(caption)+'"'+(f' data-w="{w}" data-h="{h}"' if w and h else '')+' aria-label="Görseli büyüt">'+image+'</button>'
+        return '<figure'+small_attr+'>'+image+('<figcaption>'+esc(caption)+'</figcaption>' if caption else '')+'</figure>'
 
     def video(self, url, label=None, link=True):
         parsed=urlparse(url);qs=parse_qs(parsed.query)
         vid=qs.get('v',[None])[0]
-        if '/shorts/' in parsed.path:vid=parsed.path.rsplit('/',1)[-1]
+        is_shorts='/shorts/' in parsed.path
+        if is_shorts:vid=parsed.path.rsplit('/',1)[-1]
         if parsed.netloc=='youtu.be':vid=parsed.path.strip('/')
-        if vid and re.fullmatch(r'[\w-]{11}',vid):embed='https://www.youtube-nocookie.com/embed/'+vid+('?list='+qs['list'][0] if qs.get('list') else '')
-        elif qs.get('list'):embed='https://www.youtube-nocookie.com/embed/videoseries?list='+qs['list'][0]
+        if vid and re.fullmatch(r'[\w-]{11}',vid):embed='https://www.youtube-nocookie.com/embed/'+vid
+        elif qs.get('list'):embed='https://www.youtube-nocookie.com/embed/videoseries?list='+qs['list'][0];vid=''
         else:return '<p class="video-link">'+self.rich(url)+'</p>'
-        embed+=('&' if '?' in embed else '?')+'playsinline=1'
-        action='YouTube’da oynatma listesini aç ↗' if not vid else 'YouTube’da videoyu aç ↗'
-        return '<div class="video"><iframe loading="lazy" src="'+esc(embed)+'" title="'+esc(label or 'YouTube')+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="video-action" href="'+esc(url)+'" target="_blank" rel="noopener">▶ '+action+'</a>'+('<p class="video-link">'+self.rich(url)+'</p>' if link else '')
+        embed+=('&' if '?' in embed else '?')+'playsinline=1&rel=0'
+        action='YouTube’da oynatma listesini aç ↗' if not vid else 'YouTube’da izle ↗'
+        attrs=f' data-watch-url="{esc(url)}"'+(f' data-video-id="{esc(vid)}"' if vid else '')+(' data-shorts="true"' if is_shorts else '')
+        return '<div class="video"'+attrs+'><iframe loading="lazy" src="'+esc(embed)+'" title="'+esc(label or 'YouTube')+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="video-action" href="'+esc(url)+'" target="_blank" rel="noopener">▶ '+action+'</a>'+('<p class="video-link">'+self.rich(url)+'</p>' if link else '')
 
     def body(self, blocks, heading_texts=(), videos=True):
         out=[]
@@ -208,10 +478,12 @@ class Builder:
             only_video=re.fullmatch(r'\s*https://(?:www\.)?(?:youtube\.com|youtu\.be)/\S+\s*',text)
             if instruction_video:
                 url=re.search(r'https://[^\s)]+',b['text']).group()
-                out.append(self.video(url))
+                out.append(self.video(url,link=False))
             elif only_video and videos:
                 out.append(self.video(text.strip(),link=False))
-                out.append(self.text(b))
+                raw_p=self.text(b)
+                if raw_p.startswith('<p '):raw_p='<p class="video-source-url" '+raw_p[3:]
+                out.append(raw_p)
             else:
                 is_heading=normalized(text) in heading_texts or (len(text)<120 and (re.match(r'^\d+[.)] |^[IVX]+\. ',text) or (text.isupper() and len(text)>4)))
                 out.append(self.text(b,'h2' if is_heading else 'p'))
@@ -229,9 +501,202 @@ class Builder:
             if cover:self.pages[id].update(cover=cover['full'],cover_caption=cover.get('caption',''))
         return self.pages[id]
 
-    def cards(self, entries):
-        entries=[(id,title,self.folders.cover(self.pages[id]['folder'],im) if id in self.pages else im) for id,title,im in entries]
-        return '<div class="cards">'+''.join('<a class="card" href="#'+esc(id)+'">'+('<img src="'+esc(im['src'])+'" alt="" loading="lazy">' if im else '')+'<span>'+esc(title)+'<b aria-hidden="true">↗</b></span></a>' for id,title,im in entries)+'</div>'
+    def cards(self, entries, use_folder_cover=True):
+        resolved=[]
+        for item in entries:
+            id, title, im = item[0], item[1], item[2]
+            badge = item[3] if len(item) > 3 else ''
+            cov = self.folders.cover(self.pages[id]['folder'],im) if use_folder_cover and id in self.pages and self.pages[id].get('folder') else im
+            resolved.append((id,title,cov,badge))
+        out=['<div class="cards">']
+        for idx,(id,title,im,badge) in enumerate(resolved,1):
+            if im:
+                srcset = f' srcset="{esc(im["srcset"])}" sizes="(max-width: 760px) 92vw, 44vw"' if im.get('srcset') else ''
+                dims = f' width="{im["w"]}" height="{im["h"]}"' if im.get('w') and im.get('h') else ''
+                media = '<div class="card-media"><img src="'+esc(im['src'])+'"'+srcset+dims+' alt="" loading="lazy" decoding="async"></div>'
+            else:
+                media = '<div class="card-monogram" aria-hidden="true"><small>'+f'{idx:02d}'+'</small><strong>'+esc(title)+'</strong></div>'
+            badge_html = f'<em class="card-badge">{esc(badge)}</em>' if badge else ''
+            out.append('<a class="card'+(' has-monogram' if not im else '')+'" href="#'+esc(id)+'">'+media+'<span>'+esc(title)+'<b aria-hidden="true">↗</b></span>'+badge_html+'</a>')
+        return ''.join(out)+'</div>'
+
+    def writing_list(self, entries):
+        out = ['<div class="writing-list">']
+        for idx, (id, title, _) in enumerate(entries, 1):
+            out.append(
+                '<a class="writing-row" href="#'+esc(id)+'">'
+                '<span class="writing-num" aria-hidden="true">'+f'{idx:02d}'+'</span>'
+                '<span class="writing-title">'+esc(title)+'</span>'
+                '<span class="writing-arrow" aria-hidden="true">↗</span>'
+                '</a>'
+            )
+        return ''.join(out) + '</div>'
+
+    def latest_gallery_image(self, gal_blocks):
+        images = [im for b in gal_blocks for im in b.get('images', []) if im]
+        if not images:
+            return None
+        best_year = None
+        best_im = None
+        for im in images:
+            label = (im.get('caption', '') or '') + ' ' + (im.get('name', '') or '')
+            years = [int(y) for y in re.findall(r'\b(199\d|20\d{2})\b', label)]
+            if years:
+                ymax = max(years)
+                if best_year is None or ymax > best_year:
+                    best_year = ymax
+                    best_im = im
+        return best_im or images[0]
+
+    def latest_folder_image(self, folder_rel):
+        folder = ROOT / 'icerik' / folder_rel
+        cov = self.folders.cover(folder_rel, None)
+        if cov:
+            return cov
+        candidates = []
+        gdir = folder / 'Gorseller'
+        if gdir.exists():
+            candidates.extend(p for p in gdir.iterdir() if p.is_file() and p.suffix.lower() in IMAGES)
+        candidates.extend(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGES and p.stem != 'Kapak')
+        imgs = sorted(candidates, key=natural)
+        if not imgs:
+            return None
+        parsed = []
+        for p in imgs:
+            was_consumed = p.resolve() in self.folders.consumed
+            im = self.folders.image(p)
+            if not was_consumed:
+                self.folders.consumed.discard(p.resolve())
+            if im:
+                parsed.append(im)
+        return self.latest_gallery_image([{'images': [im]} for im in parsed])
+
+    def encrypt_vault_file(self, file_path):
+        self.folders.consumed.add(file_path.resolve())
+        password = str(self.config.get('experiments_password', '1234'))
+        raw = file_path.read_bytes()
+        ext = file_path.suffix.lower()
+        mime = mimetypes.guess_type(file_path.name)[0] or 'application/octet-stream'
+        doc_html = ''
+        if ext == '.odt':
+            kind = 'doc'
+            mime = 'application/vnd.oasis.opendocument.text'
+            doc_html = extract_odt_html(file_path)
+        elif ext == '.docx':
+            kind = 'doc'
+            mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            doc_html = extract_docx_html(file_path)
+        elif ext == '.txt':
+            kind = 'doc'
+            mime = 'text/plain; charset=utf-8'
+            paras = [esc(p.strip()).replace('\n', '<br>') for p in re.split(r'\n\s*\n', raw.decode('utf-8-sig', errors='replace')) if normalized(p)]
+            doc_html = '<div class="vault-prose">' + ''.join(f'<p>{p}</p>' for p in paras) + '</div>'
+        elif ext == '.pdf':
+            kind = 'pdf'
+            mime = 'application/pdf'
+        elif ext in IMAGES:
+            kind = 'image'
+        else:
+            kind = 'file'
+        meta = {
+            'kind': kind,
+            'name': file_path.name,
+            'title': file_path.stem,
+            'ext': ext.lstrip('.').upper() or 'DOSYA',
+            'mime': mime,
+            'size': len(raw),
+            'html': doc_html,
+        }
+        meta_bytes = json.dumps(meta, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        payload = struct.pack('<I', len(meta_bytes)) + meta_bytes + raw
+        digest = sha256(payload + b':' + password.encode('utf-8')).hexdigest()
+        salt = sha256(b'zzky-vault-salt-v1:' + digest.encode('ascii')).digest()[:16]
+        nonce = sha256(b'zzky-vault-nonce-v1:' + digest.encode('ascii')).digest()[:12]
+        key, verify_tag = derive_vault_key(password, salt)
+        target = self.assets / (digest[:24] + '.enc')
+        if not target.exists():
+            target.write_bytes(chacha20_xor(payload, key, nonce))
+        self.active_assets.add(target.name)
+        size_kb = len(raw) / 1024
+        size_label = f'{size_kb / 1024:.1f} MB' if size_kb >= 1024 else f'{max(1, round(size_kb))} KB'
+        mode_label = 'Okuma & İndirme' if kind == 'doc' else ('PDF Görüntüleyici' if kind == 'pdf' else 'Şifreli Dosya')
+        return (
+            '<button type="button" class="vault-item"'
+            f' data-vault-src="assets/{esc(target.name)}"'
+            f' data-vault-salt="{salt.hex()}"'
+            f' data-vault-nonce="{nonce.hex()}"'
+            f' data-vault-verify="{verify_tag}"'
+            f' data-vault-title="{esc(file_path.stem)}"'
+            f' data-vault-name="{esc(file_path.name)}"'
+            f' data-vault-ext="{esc(meta["ext"])}"'
+            f' data-vault-size="{esc(size_label)}">'
+            '<span class="vault-icon" aria-hidden="true">🔒</span>'
+            '<span class="vault-meta">'
+            f'<strong>{esc(file_path.stem)}</strong>'
+            f'<small>{esc(meta["ext"])} · {esc(size_label)} · {esc(mode_label)}</small>'
+            '</span>'
+            '<span class="vault-cta">Şifre ile aç →</span>'
+            '</button>'
+        )
+
+    def collect_vault(self, folder_rel):
+        vault_dir = ROOT / 'icerik' / folder_rel / 'Sifreli Belgeler'
+        if not vault_dir.exists():
+            return {}, []
+        grouped = {}
+        loose = []
+        for entry in sorted(vault_dir.iterdir(), key=natural):
+            if entry.name.startswith(('~$', '.')) or entry.name in ('OKU.txt', 'ARSIV.txt'):
+                continue
+            if entry.is_file():
+                loose.append(self.encrypt_vault_file(entry))
+            elif entry.is_dir():
+                items = []
+                for sub in sorted(entry.rglob('*'), key=natural):
+                    if sub.is_file() and not sub.name.startswith(('~$', '.')) and sub.name not in ('OKU.txt', 'ARSIV.txt'):
+                        items.append(self.encrypt_vault_file(sub))
+                if items:
+                    grouped[normalized(entry.name).casefold()] = (entry.name, items)
+        return grouped, loose
+
+    def body_with_vault(self, blocks, heading_texts, folder_rel):
+        grouped, loose = self.collect_vault(folder_rel)
+        base_html = self.body(blocks, heading_texts)
+        total_count = sum(len(v[1]) for v in grouped.values()) + len(loose)
+        if not total_count:
+            return base_html, 0
+        banner = (
+            '<div class="vault-banner">'
+            '<div class="vault-banner-copy">'
+            '<span class="vault-badge">🔒 Şifreli Arşiv</span>'
+            f'<span>Bu bölümde şifre korumalı <strong>{total_count} araştırma ve üretim dokümanı</strong> yer alır.</span>'
+            '</div>'
+            '<button type="button" class="vault-unlock-btn" data-vault-manage>Şifre gir</button>'
+            '</div>'
+        )
+        if not grouped:
+            vault_block = '<div class="vault-section"><h3>Şifreli Belgeler</h3><div class="vault-grid">' + ''.join(loose) + '</div></div>'
+            return banner + base_html + vault_block, total_count
+        parts = re.split(r'(<h2[^>]*>.*?</h2>)', base_html, flags=re.S)
+        rebuilt = [parts[0]]
+        used_keys = set()
+        for i in range(1, len(parts), 2):
+            h_tag = parts[i]
+            section_chunk = parts[i + 1] if i + 1 < len(parts) else ''
+            h_plain = normalized(html.unescape(re.sub(r'<[^>]+>', '', h_tag))).casefold()
+            rebuilt.append(h_tag)
+            rebuilt.append(section_chunk)
+            if h_plain in grouped:
+                used_keys.add(h_plain)
+                _, buttons = grouped[h_plain]
+                rebuilt.append('<div class="vault-inline"><div class="vault-grid">' + ''.join(buttons) + '</div></div>')
+        leftover = list(loose)
+        for k, (_, buttons) in grouped.items():
+            if k not in used_keys:
+                leftover.extend(buttons)
+        if leftover:
+            rebuilt.append('<div class="vault-section"><h3>Ek Şifreli Belgeler</h3><div class="vault-grid">' + ''.join(leftover) + '</div></div>')
+        return banner + ''.join(rebuilt), total_count
 
     def range(self, blocks, start, end=None):
         i=next((i for i,b in enumerate(blocks) if normalized(b['text'])==start),None)
@@ -380,32 +845,68 @@ class Builder:
                 result+='<p class="document-link"><a href="'+a['src']+'" target="_blank" rel="noopener">'+esc(file.name)+'</a></p>'
                 if folder.endswith('/Tez'):result+='<object class="pdf" data="'+a['src']+'" type="application/pdf" aria-label="Tez"></object>'
             return result
-        home='<div class="language" role="group" aria-label="Dil"><button data-language="tr" aria-pressed="true">İÇERİSİ;</button><button data-language="en" aria-pressed="false">INSIDE;</button></div><div data-lang="tr" class="prose">'+self.body(blocks('HOME','Turkce.txt'))+'</div><div data-lang="en" class="prose" hidden>'+self.body(blocks('HOME','English.txt'))+'</div>'
+        home='<div class="language" role="group" aria-label="Dil"><button data-language="tr" aria-pressed="true">İÇERİSİ;</button><button data-language="en" aria-pressed="false">INSIDE;</button></div><div data-lang="tr" class="prose home-prose">'+self.body(blocks('HOME','Turkce.txt'))+'</div><div data-lang="en" class="prose home-prose" hidden>'+self.body(blocks('HOME','English.txt'))+'</div>'
         self.add('home','HOME',home,folder='HOME')
+        latest_covers={}
         for id,title in [('sculpture','Sculpture'),('pattern','Pattern'),('digital','digital')]:
             folder='PORTFOLIO/'+title
-            body=self.body(blocks(folder))+self.gallery(self.folders.gallery(folder,[]),id)
+            gal_blocks=self.folders.gallery(folder,[])
+            latest_covers[id]=self.latest_gallery_image(gal_blocks)
+            body=self.body(blocks(folder))+self.gallery(gal_blocks,id)
             self.add(id,title,body,'portfolio',folder,'gallery')
         self.add('yazilar','Yazılar',parent='portfolio',folder='PORTFOLIO/Yazılar')
         writings=[]
-        for id,title in [('thesis','Tez'),('hamleci','Hamleci Konağı'),('gilama','gılama manifesto'),('biricik','biricik manifesto')]:
-            folder='PORTFOLIO/Yazılar/'+title
-            self.add(id,title,prose(blocks(folder))+attachment(folder),'yazilar',folder)
-            writings.append(cover(id,title))
-        self.pages['yazilar']['body']=self.cards(writings)
+        for id,display_title,folder_title in [
+            ('thesis','Tez','Tez'),
+            ('biricik','Biricik manifesto','biricik manifesto'),
+            ('hamleci','Hamleci Konağı','Hamleci Konağı'),
+            ('gilama','Gılama manifesto','gılama manifesto'),
+        ]:
+            folder='PORTFOLIO/Yazılar/'+folder_title
+            self.add(id,display_title,prose(blocks(folder))+attachment(folder),'yazilar',folder)
+            writings.append(cover(id,display_title))
+        game_folder='PROJECTS/gerçeklik oyunu'
+        game_blocks=blocks(game_folder)
+        manifesto_link='<p class="document-link">Bu manifestonun etkileşimli çalışma alanını açmak için: <a href="#gerceklik">PROJECTS / gerçeklik oyunu ↗</a></p>'
+        manifesto_page=self.add('gerceklik-manifesto','Gerçeklik Oyunu manifesto',prose(game_blocks)+manifesto_link,'yazilar',game_folder)
+        manifesto_page['virtual']=True
+        writings.append(cover('gerceklik-manifesto','Gerçeklik Oyunu manifesto'))
+        self.pages['yazilar']['body']=self.writing_list(writings)
         portraits=blocks('PORTFOLIO','Portre.txt')
         bio_image=next((im for b in portraits for im in b['images']),None)
-        portfolio='<div class="bio">'+(self.image(bio_image) if bio_image else '')+'<div><h2>BIO</h2>'+self.body(blocks('PORTFOLIO','Bio.txt'))+'</div></div>'
-        portfolio+=self.cards([cover('sculpture','Sculpture'),cover('pattern','Pattern'),cover('yazilar','Yazılar'),cover('digital','digital')])
+        portfolio=self.cards([
+            ('sculpture','Sculpture',latest_covers['sculpture']),
+            ('pattern','Pattern',latest_covers['pattern']),
+            ('digital','digital',latest_covers['digital']),
+            ('yazilar','Yazılar',None,f'{len(writings)} metin'),
+        ], use_folder_cover=False)
+        portfolio+='<div class="bio">'+(self.image(bio_image) if bio_image else '')+'<div><h2>BIO</h2>'+self.body(blocks('PORTFOLIO','Bio.txt'))+'</div></div>'
         portfolio+='<div class="prose exhibitions">'+self.body(blocks('PORTFOLIO','Sergiler.txt'),('exhibitions attended:',))+'</div>'+attachment('PORTFOLIO')
         self.add('portfolio','PORTFOLIO',portfolio,folder='PORTFOLIO')
-        folder='PROJECTS/gerçeklik oyunu'
-        self.add('gerceklik','gerçeklik oyunu',self.game_panel()+prose(blocks(folder)),'projects',folder)
-        self.add('projects','PROJECTS',self.cards([cover('gerceklik','gerçeklik oyunu')]),folder='PROJECTS')
+
+        self.add('gerceklik','gerçeklik oyunu',self.game_panel()+prose(game_blocks),'projects',game_folder)
+        project_cards=[('gerceklik','gerçeklik oyunu',None)]
+        for pid,ptitle in [('gilama-led','gılama led'),('urgup-gilamasi','ürgüp gılaması')]:
+            pfolder='PROJECTS/'+ptitle
+            if (ROOT/'icerik'/pfolder).exists():
+                pblocks=blocks(pfolder) if (ROOT/'icerik'/pfolder/'Metin.txt').exists() else []
+                self.add(pid,ptitle,prose(pblocks),'projects',pfolder)
+                pcover=self.latest_folder_image(pfolder)
+                project_cards.append((pid,ptitle,pcover))
+        self.add('projects','PROJECTS',self.cards(project_cards),folder='PROJECTS')
+
+        exp_vault_counts={}
         for id,title,headings in [('ateliers','King of Ateliers',('Atölye Üretimleri','Nasıl Çalışır?')),('labs','King of Labs',('Laboratuvar Üretimleri','King of Grape','King of Alcohol','King of Extract','King of Mushroom','King of Compost','Kimlerle çalışıyoruz?'))]:
             folder='EXPERIMENTS/'+title
-            self.add(id,title,'<div class="prose">'+self.body(blocks(folder),headings)+'</div>','experiments',folder)
-        self.add('experiments','EXPERIMENTS',self.body(blocks('EXPERIMENTS'))+self.cards([cover('ateliers','King of Ateliers'),cover('labs','King of Labs')]),folder='EXPERIMENTS')
+            sec_html, vcount = self.body_with_vault(blocks(folder),headings,folder)
+            exp_vault_counts[id]=vcount
+            self.add(id,title,'<div class="prose">'+sec_html+'</div>','experiments',folder)
+        exp_lead_html, root_vcount = self.body_with_vault(blocks('EXPERIMENTS'),(),'EXPERIMENTS')
+        exp_cards=[
+            ('ateliers','King of Ateliers',None,f'🔒 {exp_vault_counts["ateliers"]} şifreli belge' if exp_vault_counts.get('ateliers') else ''),
+            ('labs','King of Labs',None,f'🔒 {exp_vault_counts["labs"]} şifreli belge' if exp_vault_counts.get('labs') else ''),
+        ]
+        self.add('experiments','EXPERIMENTS',self.cards(exp_cards)+'<div class="prose section-lead-prose">'+exp_lead_html+'</div>',folder='EXPERIMENTS')
         profile='<div class="prose">'+self.body(blocks('OFFERINGS/Kiwina Production','Tanitim.txt'),('Kiwina Production','Hakkımızda','Uzmanlık Alanları','Kullanılan Programlar'))+'</div>'
         chronology=self.offerings_chronology(blocks('OFFERINGS/Kiwina Production','Etkinlikler.txt'))
         self.add('kiwina','Kiwina Production',profile+chronology,'offerings','OFFERINGS/Kiwina Production')
@@ -414,9 +915,56 @@ class Builder:
             folder='OFFERINGS/'+title.replace(':','')
             self.add(id,title,prose(blocks(folder)),'offerings',folder)
             cards.append(cover(id,title))
-        self.add('offerings','OFFERINGS',profile+self.cards(cards)+chronology,folder='OFFERINGS')
-        self.add('store','STORE','<div class="showrooms">'+''.join(self.text(b,'h2') for b in blocks('STORE'))+'</div>',folder='STORE')
-        self.add('contact','CONTACT','<div class="prose contact">'+self.body(blocks('CONTACT'))+'</div>',folder='CONTACT')
+        offerings_lead='<div class="offerings-summary"><p>Sahne tasarımı, görsel-işitsel prodüksiyon, projection mapping ve etkileşimli mekân kurguları. Tüm tanıtım ve 2020–2023 etkinlik kronolojisi <a href="#kiwina">Kiwina Production ↗</a> sayfasındadır.</p></div>'
+        self.add('offerings','OFFERINGS',offerings_lead+self.cards(cards),folder='OFFERINGS')
+
+        store_items = blocks('STORE')
+        showroom_cards = []
+        store_slug_map = {
+            'gılamaled show room': 'store-gilamaled',
+            'orgonit show room': 'store-orgonit',
+            '3d prınt market(aztek dudugu,tarak calgı,kashaka) show room': 'store-3d-print-market',
+        }
+        for idx, sb in enumerate(store_items):
+            stitle = normalized(self.clean(sb))
+            if not stitle:
+                continue
+            sid = store_slug_map.get(stitle.casefold(), 'store-' + slug(stitle))
+            sfolder = 'STORE/' + stitle
+            sdir = ROOT / 'icerik' / sfolder
+            model_attrs = ''
+            if sdir.exists():
+                model_files = sorted(
+                    [p for p in sdir.rglob('*') if p.is_file() and p.suffix.lower() in ('.glb', '.ply')],
+                    key=natural
+                )
+                if model_files:
+                    mf = model_files[0]
+                    self.folders.consumed.add(mf.resolve())
+                    ma = self.asset(mf.read_bytes(), mf.name)
+                    model_attrs = f' data-model-src="{esc(ma["src"])}" data-model-ext="{esc(mf.suffix.lower().lstrip("."))}"'
+                sblocks = blocks(sfolder) if (sdir / 'Metin.txt').exists() else []
+                stage = (
+                    '<div class="showroom-hero">'
+                    f'<div class="spatial-slot spatial-store spatial-store-detail" data-spatial="store" data-store-index="{idx}"{model_attrs} aria-hidden="true"></div>'
+                    '</div>'
+                )
+                self.add(sid, stitle, stage + prose(sblocks), 'store', sfolder)
+            h2_html = self.text(sb, 'h2')
+            showroom_cards.append(
+                '<article class="showroom-card">'
+                f'<div class="spatial-slot spatial-store" data-spatial="store" data-store-index="{idx}"{model_attrs} aria-hidden="true"></div>'
+                '<div class="showroom-body">'
+                f'<span class="showroom-index">0{idx + 1} / SHOWROOM</span>'
+                + h2_html +
+                '<div class="showroom-actions">'
+                + (f'<a class="showroom-enter" href="#{esc(sid)}">Showroom’u aç ↗</a>' if sid in self.pages else '')
+                + '<a class="showroom-inquire" href="#contact">İletişim ↗</a>'
+                '</div></div></article>'
+            )
+        self.add('store','STORE','<div class="showrooms">'+''.join(showroom_cards)+'</div>',folder='STORE')
+        c=blocks('CONTACT')
+        self.add('contact','CONTACT','<div class="prose contact">'+self.body(c)+'</div>',folder='CONTACT')
 
     def game_panel(self):
         remote=self.config.get('game',{}).get('published_url','')
@@ -434,6 +982,7 @@ class Builder:
         processed=set()
         while pending:=[p for p in self.pages.values() if p['id'] not in processed]:
             page=pending[0]; processed.add(page['id'])
+            if page.get('virtual'):continue
             folder=self.folders.folder(page['folder'])
             known_folders={(ROOT/'icerik'/p['folder']).resolve() for p in self.pages.values()}
             primary=folder/'Metin.txt'
@@ -464,29 +1013,49 @@ class Builder:
                     a=self.asset(file.read_bytes(),file.name)
                     page['body']+='<p class="document-link"><a target="_blank" rel="noopener" href="'+a['src']+'">'+esc(file.name)+'</a></p>'
                     continue
-                if file.suffix.lower() not in ('.docx','.txt'):continue
-                # Aynı adlı Word varsa metin kopyası ayrıca sayfa üretmez.
-                if file.suffix.lower()=='.txt' and file.with_suffix('.docx').exists():continue
+                if file.stem == 'Metin' and file.suffix.lower() == '.odt':
+                    self.folders.consumed.add(file.resolve())
+                    page['body'] += extract_odt_html(file)
+                    continue
+                if file.suffix.lower() not in ('.docx','.txt','.odt'):continue
+                # Aynı adlı Word/ODT varsa metin kopyası ayrıca sayfa üretmez.
+                if file.suffix.lower()=='.txt' and (file.with_suffix('.docx').exists() or file.with_suffix('.odt').exists()):continue
                 if not file.stat().st_size:continue
                 child_folder=folder/file.stem
                 if child_folder.resolve() in known_folders:continue
                 id=page['id']+'/'+slug(file.stem)
-                if file.suffix.lower()=='.docx':blocks=self.document(file)['blocks']
-                else:blocks=self.folders.blocks(page['folder'],[],file.name)
-                self.add(id,file.stem,'<div class="prose">'+self.body(blocks)+'</div>',page['id'],page['folder']+'/'+file.stem)
+                if file.suffix.lower()=='.odt':
+                    self.folders.consumed.add(file.resolve())
+                    sub_body = extract_odt_html(file)
+                elif file.suffix.lower()=='.docx':
+                    blocks=self.document(file)['blocks']
+                    sub_body = '<div class="prose">'+self.body(blocks)+'</div>'
+                else:
+                    blocks=self.folders.blocks(page['folder'],[],file.name)
+                    sub_body = '<div class="prose">'+self.body(blocks)+'</div>'
+                self.add(id,file.stem,sub_body,page['id'],page['folder']+'/'+file.stem)
                 cards.append((id,file.stem,None));known_folders.add(child_folder.resolve())
             for child in sorted([p for p in folder.iterdir() if p.is_dir()],key=natural):
-                if child.resolve() in known_folders or child.name in ('Gorseller','Belgeler'):continue
+                if child.resolve() in known_folders or child.name in ('Gorseller','Belgeler','Sifreli Belgeler','Model'):continue
                 if child.name.startswith('.') or (child/'ARSIV.txt').exists():continue
-                if not any(p.suffix.lower() in IMAGES|{'.txt','.docx','.pdf'} and p.name!='OKU.txt' for p in child.rglob('*')):continue
+                if not any(p.suffix.lower() in IMAGES|{'.txt','.docx','.pdf','.odt','.glb','.ply'} and p.name!='OKU.txt' for p in child.rglob('*')):continue
                 id=page['id']+'/'+slug(child.name)
                 blocks=[]
-                if (child/'Metin.txt').exists() or (child/'Metin.docx').exists():blocks=self.folders.blocks(str(child.relative_to(ROOT/'icerik')),[])
-                self.add(id,child.name,'<div class="prose">'+self.body(blocks)+'</div>',page['id'],str(child.relative_to(ROOT/'icerik')))
-                cards.append((id,child.name,None))
-            if cards:page['body']+=self.cards(cards)
+                child_rel=str(child.relative_to(ROOT/'icerik'))
+                if (child/'Metin.txt').exists() or (child/'Metin.docx').exists():blocks=self.folders.blocks(child_rel,[])
+                self.add(id,child.name,'<div class="prose">'+self.body(blocks)+'</div>',page['id'],child_rel)
+                cards.append((id,child.name,self.latest_folder_image(child_rel)))
+            if cards:
+                if page['id']=='yazilar':page['body']+=self.writing_list(cards)
+                else:page['body']+=self.cards(cards)
+            if page.get('parent') in ('projects','store'):
+                stripped_body = re.sub(r'<div class="showroom-hero">.*?</div>', '', page['body'], flags=re.S)
+                stripped_body = re.sub(r'<div class="prose">\s*</div>', '', stripped_body).strip()
+                if not stripped_body:
+                    label = 'Bu projenin metin, fotoğraf ve teknik arşivi klasörüne eklendiğinde otomatik olarak burada yayımlanır.' if page.get('parent')=='projects' else 'Bu showroom’un ürün görselleri, açıklamaları ve 3D modelleri klasörüne eklendiğinde otomatik olarak burada yayımlanır.'
+                    page['body']+='<div class="empty-stage"><span class="empty-stage-tag">Hazırlık Aşamasında</span><p>'+label+'</p></div>'
             info=folder/'OKU.txt'
-            if not info.exists():
+            if self.folders.initialize and not info.exists():
                 info.write_text('Bu klasör: '+page['title']+'\n\nMetinler: bu klasördeki txt dosyaları. Metin içindeki [GÖRSEL: ...] satırları görselin yerini belirler.\nGörseller: Gorseller klasörü. Aynı adlı txt veya docx dosyası görselin künyesidir. Kaynakta künye yoksa dosyası boştur.\nKapak adlı görsel bölüm kartında kullanılır.\nYeni yazı: bu klasöre yeni adlı txt veya docx koyun ya da yeni bir alt klasör açıp içine Metin.txt koyun.\nMetinleri paragraf aralarında boş satır bırakarak yazın. Mevcut txt yerine aynı adlı docx kullanılırsa Word önceliklidir.\nDeğişikliklerden sonra Siteyi Hazirla dosyasını çalıştırın veya Siteyi Izle ile otomatik hazırlamayı açık tutun.\n',encoding='utf-8')
 
     def finish(self):
@@ -496,9 +1065,7 @@ class Builder:
         data={'roots':roots,'pages':self.pages}
         serialized=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
         (self.output/'data.js').write_text('window.ZZKY_DATA='+serialized+';\n',encoding='utf-8')
-        for name in ['index.html','app.js','style.css','finish.css','atelier.js','favicon.svg']:
-            shutil.copyfile(ROOT/'site-tasarimi'/name,self.output/name)
-        shutil.copytree(ROOT/'site-tasarimi/fonts',self.output/'fonts',dirs_exist_ok=True)
+        shutil.copytree(ROOT/'site-tasarimi',self.output,dirs_exist_ok=True)
         game=ROOT/'oyun-kaynak/cikti'
         if game.exists():shutil.copytree(game,self.output/'oyun',dirs_exist_ok=True)
         (self.output/'.nojekyll').write_text('')

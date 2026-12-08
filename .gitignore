@@ -1,5 +1,6 @@
 site/
 inceleme/
+Gerçeklik Oyunu/
 __pycache__/
 *.pyc
 .venv/

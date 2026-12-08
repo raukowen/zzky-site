@@ -1,0 +1,2 @@
+Bu klasördeki ve alt klasörlerindeki tüm belgeler (.pdf, .docx, .odt, .txt, görsel vb.)
+site derlenirken otomatik olarak şifrelenir (varsayılan şifre: 1234) ve King of Labs altında ilgili başlığa bağlanır.
