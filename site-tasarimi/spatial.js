@@ -936,7 +936,7 @@
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(0, 0, kind === 'home' ? 5.2 : 4.4);
+    camera.position.set(0, 0, kind === 'home' ? 5.8 : 4.4);
 
     const accentHex = parseCssColor('--accent', '#965435');
     const inkHex = parseCssColor('--ink', '#293b32');
@@ -952,55 +952,144 @@
       return obj;
     };
 
+    let poseHome;
     if (kind === 'home') {
-      const ringConfigs = [
-        { r: 1.55, rx: 0.92, ry: -0.35, color: accentColor, opacity: 0.42 },
-        { r: 1.22, rx: -0.68, ry: 0.54, color: inkColor, opacity: 0.24 },
-        { r: 1.82, rx: 1.24, ry: 0.22, color: accentColor, opacity: 0.22 }
-      ];
-      ringConfigs.forEach(cfg => {
-        const pts = [];
-        const segs = 96;
-        for (let i = 0; i <= segs; i++) {
-          const a = (i / segs) * Math.PI * 2;
-          pts.push(new THREE.Vector3(Math.cos(a) * cfg.r, Math.sin(a) * cfg.r, 0));
+      // Continuous silhouettes keep the mitres crisp at masthead size.
+      const z = [[-0.84, 1], [0.84, 1], [0.84, 0.84], [-0.60, -0.85],
+        [0.84, -0.85], [0.84, -1], [-0.84, -1], [-0.84, -0.84],
+        [0.60, 0.85], [-0.84, 0.85]];
+      const k = [[-0.80, 1], [-0.56, 1], [-0.56, 0.07], [0.50, 1],
+        [0.83, 1], [-0.17, 0.10], [0.84, -1], [0.49, -1],
+        [-0.35, -0.08], [-0.56, -0.27], [-0.56, -1], [-0.80, -1]];
+      const y = [[-0.88, 1], [-0.53, 1], [0, 0.15], [0.53, 1],
+        [0.88, 1], [0.15, -0.13], [0.15, -1], [-0.15, -1], [-0.15, -0.13]];
+      const polygonCentroid = pts => {
+        let area2 = 0, cx = 0, cy = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const [x0, y0] = pts[i];
+          const [x1, y1] = pts[(i + 1) % pts.length];
+          const cross = x0 * y1 - x1 * y0;
+          area2 += cross;
+          cx += (x0 + x1) * cross;
+          cy += (y0 + y1) * cross;
         }
-        const geo = track(new THREE.BufferGeometry().setFromPoints(pts));
-        const mat = track(new THREE.LineBasicMaterial({
-          color: cfg.color,
+        return area2 ? [cx / (3 * area2), cy / (3 * area2)] : [0, 0];
+      };
+      const plates = [
+        // 1. Kök (organik koyu kahverengi ahşap/kök)
+        {
+          outline: z, scale: 1.16,
+          mat: { color: 0x6e472b, metalness: 0.06, roughness: 0.78 },
+          speed: [0.58, 0.92, 0.34], offset: [0.2, 0.0, 0.1]
+        },
+        // 2. Oksitli bakır (patinalı bakır-turkuaz)
+        {
+          outline: z, scale: 1.16,
+          mat: { color: 0x43877a, emissive: 0x162d27, emissiveIntensity: 0.28, metalness: 0.48, roughness: 0.42 },
+          speed: [-0.84, 0.62, -0.51], offset: [1.1, 1.7, 0.8]
+        },
+        // 3. Neodimyum mıknatıs (parlak nikel-gümüş metal)
+        {
+          outline: k, scale: 1.16,
+          mat: { color: 0xd3dae0, emissive: 0x2a3138, emissiveIntensity: 0.32, metalness: 0.82, roughness: 0.18 },
+          speed: [1.05, -0.78, 0.66], offset: [2.3, 0.9, 1.9]
+        },
+        // 4. Fosfor (ışıldayan fosfor yeşili çekirdek)
+        {
+          outline: y, scale: 1.16,
+          mat: { color: 0x4ee878, emissive: 0x22d158, emissiveIntensity: 0.72, metalness: 0.08, roughness: 0.26 },
+          speed: [-1.22, -1.04, 0.88], offset: [0.6, 2.8, 2.4]
+        }
+      ];
+      const rodGeo = track(new THREE.CylinderGeometry(0.027, 0.027, 1, 8, 1));
+      const jointGeo = track(new THREE.SphereGeometry(0.028, 8, 8));
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const dirVec = new THREE.Vector3();
+      const midVec = new THREE.Vector3();
+
+      const addRod = (group, a, b, material) => {
+        dirVec.subVectors(b, a);
+        const len = dirVec.length();
+        if (len < 1e-4) return;
+        const m = new THREE.Mesh(rodGeo, material);
+        midVec.addVectors(a, b).multiplyScalar(0.5);
+        m.position.copy(midVec);
+        m.scale.set(1, len, 1);
+        m.quaternion.setFromUnitVectors(upVec, dirVec.normalize());
+        group.add(m);
+      };
+
+      for (const plate of plates) {
+        const [cx, cy] = polygonCentroid(plate.outline);
+        const material = track(new THREE.MeshStandardMaterial({
+          ...plate.mat,
           transparent: true,
-          opacity: cfg.opacity
+          opacity: 1
         }));
-        const line = new THREE.Line(geo, mat);
-        line.rotation.set(cfg.rx, cfg.ry, 0);
-        root.add(line);
-      });
+        plate.material = material;
+        plate.baseEmissive = plate.mat.emissiveIntensity || 0;
 
-      const nodeGeo = track(new THREE.SphereGeometry(0.065, 16, 16));
-      const nodeMat = track(new THREE.MeshBasicMaterial({ color: accentColor }));
-      const magnetNode = new THREE.Mesh(nodeGeo, nodeMat);
-      magnetNode.position.set(1.55, 0, 0);
-      root.children[0].add(magnetNode);
+        const group = new THREE.Group();
+        const halfD = 0.055;
+        const pts = plate.outline.map(([x, y]) => [x - cx, y - cy]);
+        const frontPts = pts.map(([x, y]) => new THREE.Vector3(x, y, halfD));
+        const backPts = pts.map(([x, y]) => new THREE.Vector3(x, y, -halfD));
 
-      const count = 110;
-      const positions = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) {
-        const t = (i / count) * Math.PI * 2;
-        const spread = (Math.sin(i * 12.9898) * 0.5) * 0.26;
-        positions[i * 3] = Math.cos(t) * (1.48 + spread);
-        positions[i * 3 + 1] = Math.sin(t) * (1.48 + spread) * 0.68;
-        positions[i * 3 + 2] = Math.sin(t * 2.0) * 0.42;
+        for (let j = 0; j < pts.length; j++) {
+          const next = (j + 1) % pts.length;
+          // Front & back hollow contour loops + depth struts at corners
+          addRod(group, frontPts[j], frontPts[next], material);
+          addRod(group, backPts[j], backPts[next], material);
+          addRod(group, frontPts[j], backPts[j], material);
+
+          const jf = new THREE.Mesh(jointGeo, material);
+          jf.position.copy(frontPts[j]);
+          group.add(jf);
+
+          const jb = new THREE.Mesh(jointGeo, material);
+          jb.position.copy(backPts[j]);
+          group.add(jb);
+        }
+
+        plate.mesh = group;
+        plate.mesh.scale.setScalar(plate.scale);
+        plate.mesh.position.set(0, 0, 0);
+        root.add(plate.mesh);
       }
-      const pGeo = track(new THREE.BufferGeometry());
-      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const pMat = track(new THREE.PointsMaterial({
-        color: accentColor,
-        size: 0.036,
-        transparent: true,
-        opacity: 0.55
-      }));
-      const points = new THREE.Points(pGeo, pMat);
-      root.add(points);
+      scene.add(track(new THREE.AmbientLight(0xfff5e8, 1.2)));
+      scene.add(track(new THREE.HemisphereLight(0xf6f8fa, 0x4b3f33, 0.95)));
+      const key = track(new THREE.DirectionalLight(0xfff1dc, 2.2));
+      key.position.set(-3, 5, 6);
+      const rim = track(new THREE.DirectionalLight(0xeef6ff, 1.6));
+      rim.position.set(4, -2, -4);
+      scene.add(key, rim);
+
+      // Organic, non-repeating multi-axis 360° tumble around shared center of mass (0,0,0)
+      const tumbleParams = [
+        { wx:  0.41, wy:  0.67, wz:  0.29, px: 0.3, py: 0.8, pz: 1.4 },
+        { wx: -0.59, wy:  0.43, wz: -0.37, px: 1.7, py: 2.4, pz: 0.5 },
+        { wx:  0.53, wy: -0.61, wz:  0.47, px: 2.9, py: 1.1, pz: 2.1 },
+        { wx: -0.71, wy: -0.49, wz:  0.58, px: 0.9, py: 3.5, pz: 3.0 }
+      ];
+
+      poseHome = t => {
+        const sec = t / 0.45;
+        plates.forEach((plate, i) => {
+          const p = tumbleParams[i];
+          plate.mesh.rotation.set(
+            p.px + sec * p.wx + Math.sin(sec * 0.37 + i * 1.9) * 0.35,
+            p.py + sec * p.wy + Math.cos(sec * 0.29 + i * 2.3) * 0.35,
+            p.pz + sec * p.wz,
+            'YXZ'
+          );
+          plate.mesh.scale.setScalar(plate.scale);
+          plate.material.opacity = 0.95;
+          plate.material.depthWrite = true;
+          if (plate.baseEmissive) {
+            plate.material.emissiveIntensity = plate.baseEmissive;
+          }
+        });
+      };
     } else if (kind === 'game') {
       const icoGeo = track(new THREE.OctahedronGeometry(1.38, 0));
       const edges = track(new THREE.EdgesGeometry(icoGeo));
@@ -1185,6 +1274,12 @@
       if (!rect.width || !rect.height) return;
       const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      if (kind === 'home') {
+        const over = Math.abs(nx) <= 1 && Math.abs(ny) <= 1;
+        targetY = over ? nx * 0.15 : 0;
+        targetX = over ? ny * 0.11 : 0;
+        return;
+      }
       if (Math.abs(nx) <= 1.8 && Math.abs(ny) <= 1.8) {
         targetY = nx * 0.35;
         targetX = ny * 0.25;
@@ -1192,7 +1287,7 @@
     };
 
     const onPointerDown = e => {
-      if (kind !== 'store' && kind !== 'game') return;
+      if (kind !== 'store' && kind !== 'game' && kind !== 'home') return;
       dragActive = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -1205,8 +1300,8 @@
       slot.releasePointerCapture?.(e.pointerId);
     };
 
-    if (kind === 'store' || kind === 'game') {
-      slot.style.touchAction = 'pan-y';
+    if (kind === 'store' || kind === 'game' || kind === 'home') {
+      slot.style.touchAction = kind === 'home' ? 'none' : 'pan-y';
       slot.style.cursor = 'grab';
       slot.addEventListener('pointerdown', onPointerDown);
       slot.addEventListener('pointerup', onPointerUp);
@@ -1217,13 +1312,17 @@
     function tick(time) {
       if (!visible || document.hidden) return;
       const t = reducedMotion.matches ? 0 : time * 0.00045;
-      const desiredY = t * (kind === 'home' ? 0.55 : 0.7) + targetY + userYaw + storeIndex * 0.8;
+      if (poseHome) {
+        poseHome(t);
+        root.rotation.y = reducedMotion.matches ? 0 : THREE.MathUtils.lerp(root.rotation.y, targetY + userYaw, 0.1);
+        root.rotation.x = reducedMotion.matches ? 0 : THREE.MathUtils.lerp(root.rotation.x, targetX + userPitch, 0.1);
+        renderer.render(scene, camera);
+        return;
+      }
+      const desiredY = t * 0.7 + targetY + userYaw + storeIndex * 0.8;
       const desiredX = (reducedMotion.matches ? 0 : Math.sin(t * 0.9) * 0.14) + targetX + userPitch;
       root.rotation.y += (desiredY - root.rotation.y) * 0.06;
       root.rotation.x += (desiredX - root.rotation.x) * 0.06;
-      if (kind === 'home' && root.children[0] && !reducedMotion.matches) {
-        root.children[0].rotation.z = t * 0.85;
-      }
       renderer.render(scene, camera);
     }
 

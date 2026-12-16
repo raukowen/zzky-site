@@ -38,8 +38,8 @@ body[data-page=home] #page-intro {
 }
 .home-masthead-accent {
   position: relative;
-  width: 86px;
-  height: 86px;
+  width: clamp(86px, 12vw, 110px);
+  aspect-ratio: 1;
   flex-shrink: 0;
 }
 .home-prose {
@@ -1369,8 +1369,9 @@ body[data-page=yazilar] .card > span { color: var(--ink); }
 .spatial-canvas { display: block; width: 100%; height: 100%; }
 .spatial-game { position: absolute; inset: 0; }
 .game-diagram:has(.spatial-game canvas) > i { opacity: .15; }
-.spatial-home { position: relative; width: 86px; height: 86px; border-radius: 50%; }
-.spatial-home:has(canvas) { background: color-mix(in srgb, var(--surface) 70%, var(--paper)); border: 1px solid color-mix(in srgb,var(--accent) 45%,var(--line)); box-shadow: var(--shadow-sm); }
+.spatial-home { position: relative; width: 100%; height: 100%; border-radius: 50%; }
+.spatial-home:has(canvas) { pointer-events: auto; cursor: grab; background: color-mix(in srgb, var(--surface) 70%, var(--paper)); border: 1px solid color-mix(in srgb,var(--accent) 45%,var(--line)); box-shadow: var(--shadow-sm); }
+.spatial-home:has(canvas):active { cursor: grabbing; }
 .home-work:has(.spatial-home canvas) .orbit-seal { visibility: hidden; }
 .showrooms { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 24px; margin-bottom: 48px; }
 .showroom-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb,var(--surface) 58%,var(--paper)); overflow: hidden; box-shadow: var(--shadow-sm); transition: transform .25s,box-shadow .25s,border-color .25s; }
